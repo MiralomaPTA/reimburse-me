@@ -8,6 +8,7 @@ import { formatAddress } from "@/lib/mailing";
 import { formatMoney } from "@/lib/money";
 import { totals } from "@/lib/request-schema";
 import { MailtoLink } from "@/components/MailtoLink";
+import { PdfPreview } from "@/components/PdfPreview";
 import { SignerSignForm } from "@/components/SignerSignForm";
 import { VersionNote } from "@/components/VersionNote";
 
@@ -161,7 +162,7 @@ export default async function SignerPage(props: PageProps<"/signers/[id]">) {
 function PdfFrame({ href, title, label, short = false }: { href: string; title: string; label: string; short?: boolean }) {
   return (
     <section className="card p-2">
-      <iframe src={href} title={title} className={`${short ? "h-[60vh]" : "h-[70vh]"} w-full rounded`} />
+      <PdfPreview src={href} title={title} short={short} />
       <div className="px-2 pt-2 text-sm">
         <a href={href} target="_blank" rel="noopener noreferrer" className="underline">
           {label}

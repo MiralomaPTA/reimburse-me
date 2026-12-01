@@ -9,6 +9,7 @@ import { formatMoney } from "@/lib/money";
 import { CHECK_DELIVERY_LABEL, totals } from "@/lib/request-schema";
 import { ChairSignForm } from "@/components/ChairSignForm";
 import { MailtoLink } from "@/components/MailtoLink";
+import { PdfPreview } from "@/components/PdfPreview";
 import { VersionNote } from "@/components/VersionNote";
 
 export const metadata: Metadata = {
@@ -117,7 +118,7 @@ export default async function ChairPage(props: PageProps<"/chair/[id]">) {
       </section>
 
       <section className="card p-2">
-        <iframe src={pdfHref} title={`The signed request ${row.request_id}, with its receipts`} className="h-[70vh] w-full rounded" />
+        <PdfPreview src={pdfHref} title={`The signed request ${row.request_id}, with its receipts`} />
         <div className="px-2 pt-2 text-sm">
           <a href={pdfHref} target="_blank" rel="noopener" className="underline">
             Open the form and receipts in a new tab

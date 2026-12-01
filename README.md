@@ -122,7 +122,7 @@ npx playwright install chromium   # once
 npm run help:screenshots
 ```
 
-The script starts `next dev` on port 3100 with the local adapters and a throwaway data folder (`.data/help-screenshots`, seeded from `examples/local-data`), submits a request as the sample volunteer and the sample teacher on a phone-sized headless Chromium, has the event chair sign the volunteer's, and captures the done and request pages in both `SEND_PACKETS_TO` modes so each guide can show the one in use. Then a sample AP member (`ap.volunteer@example.org`) sets the teacher's category, approves it and records its check, and opens *Return with a note* on the volunteer's, for the AP guide. The preview PDF on the "Check and sign" page is rendered with Quick Look on macOS or `pdftoppm` (poppler) elsewhere; without either, that one screenshot shows an empty frame. Commit the new images with the change that made them necessary.
+The script starts `next dev` on port 3100 with the local adapters and a throwaway data folder (`.data/help-screenshots`, seeded from `examples/local-data`), submits a request as the sample volunteer and the sample teacher on a phone-sized headless Chromium, has the event chair sign the volunteer's, and captures the done and request pages in both `SEND_PACKETS_TO` modes so each guide can show the one in use. Then a sample AP member (`ap.volunteer@example.org`) sets the teacher's category, approves it and records its check, and opens *Return with a note* on the volunteer's, for the AP guide. Commit the new images with the change that made them necessary.
 
 ## What the MVP decides for you
 
