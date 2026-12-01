@@ -1,0 +1,11 @@
+# pdf.js parses requester-supplied receipt PDFs on the chair's and check
+# signers' pages (src/components/PdfPreview.tsx), so its releases, security
+# fixes above all, should land quickly. Only pdfjs-dist, to keep the noise down.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-name: pdfjs-dist

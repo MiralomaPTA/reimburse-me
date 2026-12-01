@@ -10,6 +10,11 @@ const nextConfig: NextConfig = {
     "/*": ["./assets/**/*"],
     "/**": ["./assets/**/*"],
   },
+  // pdf.js's worker and fonts (scripts/copy-pdfjs.mjs) sit under their version
+  // number, so a phone can keep them instead of asking again on every preview.
+  async headers() {
+    return [{ source: "/pdfjs/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }];
+  },
   turbopack: {
     rules: {
       "*.css": {

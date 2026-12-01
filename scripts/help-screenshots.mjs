@@ -14,11 +14,7 @@
 // "Signed" message, are captured in both SEND_PACKETS_TO modes so the guides
 // can show whichever is configured.
 //
-// Needs Playwright's Chromium (`npx playwright install chromium`). The "Check
-// and sign" page shows the preview PDF in a frame that headless Chromium
-// leaves blank, so the first page of the PDF is rendered with Quick Look
-// (macOS) or pdftoppm (poppler) and drawn in its place; without either tool
-// that one screenshot shows an empty frame.
+// Needs Playwright's Chromium (`npx playwright install chromium`).
 
 import { execFileSync, spawn } from "node:child_process";
 import { promises as fs } from "node:fs";
@@ -180,7 +176,7 @@ async function chairShots(browser, mode, capture) {
   await page.goto(mail.text.match(/https?:\/\/\S+\/chair\/\S+/)[0]);
   await page.waitForSelector("text=Please sign as");
   await sleep(500);
-  // Down to the end of the request's details; the PDF frame below is blank in headless Chromium.
+  // Down to the end of the request's details, above the packet.
   if (capture) await shotUntil(page, "chair", "page", page.locator("section.card", { hasText: "The request" }).first());
   const card = page.locator("div.card", { has: page.locator("h2", { hasText: "Sign as" }) }).first();
   await page.fill("#chairName", chair.name);
@@ -292,42 +288,9 @@ async function apShots(browser) {
   await ctx.close();
 }
 
-/** Draws the first page of the preview PDF where the (blank) frame is. */
-async function showPreview(page, tmp) {
-  const b64 = await page.evaluate(async () => {
-    const frame = document.querySelector("iframe");
-    const bytes = new Uint8Array(await (await fetch(frame.src)).arrayBuffer());
-    let s = "";
-    for (const b of bytes) s += String.fromCharCode(b);
-    return btoa(s);
-  });
-  const pdf = path.join(tmp, "preview.pdf");
-  await fs.writeFile(pdf, Buffer.from(b64, "base64"));
-  let png = null;
-  try {
-    execFileSync("qlmanage", ["-t", "-s", "1400", "-o", tmp, pdf], { stdio: "ignore" });
-    png = pdf + ".png";
-  } catch {
-    try {
-      execFileSync("pdftoppm", ["-png", "-r", "150", "-f", "1", "-l", "1", "-singlefile", pdf, path.join(tmp, "preview")], { stdio: "ignore" });
-      png = path.join(tmp, "preview.png");
-    } catch {
-      console.warn("neither qlmanage nor pdftoppm found; the Check and sign screenshot will show an empty preview");
-      return;
-    }
-  }
-  const data = "data:image/png;base64," + (await fs.readFile(png)).toString("base64");
-  await page.evaluate((src) => {
-    const frame = document.querySelector("iframe");
-    const wrap = document.createElement("div");
-    wrap.className = frame.className;
-    wrap.style.cssText = "overflow:hidden;background:#525659;display:flex;justify-content:center;align-items:flex-start;padding:12px";
-    const img = document.createElement("img");
-    img.src = src;
-    img.style.cssText = "width:100%;box-shadow:0 1px 6px rgba(0,0,0,.5);background:#fff";
-    wrap.appendChild(img);
-    frame.replaceWith(wrap);
-  }, data);
+/** Waits until the preview has drawn the packet's first page. */
+async function showPreview(page) {
+  await page.waitForSelector("[data-pdf-preview] canvas[data-drawn]", { timeout: 60000 });
   await sleep(500);
 }
 
@@ -391,9 +354,8 @@ async function submitRequest(page, persona, p, { mode, capture, tmp }) {
   }
   await page.click("text=Preview and sign");
   await page.waitForSelector("text=Check and sign", { timeout: 60000 });
-  await sleep(2000);
   if (capture) {
-    await showPreview(page, tmp);
+    await showPreview(page);
     await shot(page, persona, "check-and-sign");
   }
   await page.fill("#typedName", p.name);

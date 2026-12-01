@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // pdf.js, copied from node_modules by scripts/copy-pdfjs.mjs:
+    "public/pdfjs/**",
+    // Local Claude Code worktrees, each a full copy of the repo (gitignored):
+    ".claude/worktrees/**",
   ]),
 ]);
 

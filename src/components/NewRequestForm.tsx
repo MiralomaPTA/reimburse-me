@@ -13,6 +13,7 @@ import type { PacketRecipient } from "@/server/config";
 import type { FundingOptions, StipendStatus } from "@/server/requests/stipends";
 import type { Profile } from "@/server/requests/profile";
 import { MailtoLink } from "@/components/MailtoLink";
+import { PdfPreview } from "@/components/PdfPreview";
 import { ReceiptUpload, type ReceiptState } from "@/components/ReceiptUpload";
 import { SignaturePad, type SignaturePadHandle } from "@/components/SignaturePad";
 import { stipendLeft } from "@/components/StipendSummary";
@@ -716,7 +717,7 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
         </div>
         {problemBox}
         <div className="card p-2">
-          <iframe src={previewUrl} title="Preview of your reimbursement packet" className="h-[70vh] w-full rounded" />
+          <PdfPreview src={previewUrl} title="Preview of your reimbursement packet" />
           <div className="flex items-center justify-between px-2 pt-2 text-sm">
             <a href={previewUrl} target="_blank" rel="noopener" className="underline">
               Open preview in a new tab
