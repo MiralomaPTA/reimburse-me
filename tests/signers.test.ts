@@ -645,7 +645,7 @@ describe("the check signers' step", () => {
     expect(w.mailer.to(config.apEmail)).toEqual([]);
     const [toCoit] = w.mailer.to(COIT);
     expect(toCoit.attachments?.[0].filename).toBe(`${requestId}-cosigned.pdf`);
-    expect(toCoit.text).toContain("Signed by the Fun Run chair: Maya Angelou");
+    expect(toCoit.text).toContain("Signed by the Fun Run Budget Steward: Maya Angelou");
     // No stipend: the Budget Account starts as the event.
     expect(toCoit.text).toContain("Budget Account: Fun Run");
     expect(w.mailer.to(chair)[0].text).toContain("It has gone to the PTA's check signers");

@@ -105,8 +105,8 @@ function summary(input: SubmissionEmailInput): string[] {
     ...(input.version > 1 && input.answers ? [answersLine(input.answers)] : []),
     `Purpose: ${request.purpose}`,
     ...(request.event ? [`Event: ${request.event}`] : []),
-    ...(chair ? [`Signed by the ${chair.event} chair: ${chair.name} <${chair.email}>, ${formatDateTime(chair.signedAt)}`] : []),
-    ...(chair?.note ? [`Chair's note: ${chair.note}`] : []),
+    ...(chair ? [`Signed by the ${chair.event} Budget Steward: ${chair.name} <${chair.email}>, ${formatDateTime(chair.signedAt)}`] : []),
+    ...(chair?.note ? [`Budget Steward's note: ${chair.note}`] : []),
     `Check: ${CHECK_DELIVERY_LABEL[request.checkDelivery]}`,
     `Phone: ${request.phone}`,
     "",
@@ -127,8 +127,8 @@ function summary(input: SubmissionEmailInput): string[] {
     lines.push("", `Authorized PDF attached: the FO10 signed by two check signers, then the request and receipts they authorized. SHA-256: ${sha256}`);
     lines.push(`The packet they authorized, before the FO10 was added: SHA-256 ${input.signers.packetSha256}`);
   } else if (chair) {
-    lines.push("", `Co-signed PDF attached, signed by the requester and the ${chair.event} chair. SHA-256: ${sha256}`);
-    lines.push(`The packet as the requester signed it, before the chair's signature: SHA-256 ${chair.requesterSha256}`);
+    lines.push("", `Co-signed PDF attached, signed by the requester and the ${chair.event} Budget Steward. SHA-256: ${sha256}`);
+    lines.push(`The packet as the requester signed it, before the Budget Steward's signature: SHA-256 ${chair.requesterSha256}`);
   } else {
     lines.push("", `Signed PDF attached. SHA-256: ${sha256}`);
   }
@@ -161,7 +161,7 @@ export function apSubmissionEmail(input: SubmissionEmailInput): { subject: strin
     subject: `Reimbursement request ${idLabel(input.requestId, input.version)} - ${input.request.payeeName} - ${formatMoney(t.reimbursementCents)}`,
     text: [
       input.chair
-        ? `A reimbursement request was submitted through the portal and signed by the ${input.chair.event} chair.`
+        ? `A reimbursement request was submitted through the portal and signed by the ${input.chair.event} Budget Steward.`
         : `A reimbursement request was submitted through the portal.`,
       "",
       ...summary(input),
@@ -181,7 +181,7 @@ export function requesterPacketEmail(input: SubmissionEmailInput): { subject: st
     subject: apSubmissionEmail(input).subject,
     text: [
       input.chair
-        ? `${input.request.payeeName}, the ${input.chair.event} chair signed your request. The co-signed request is attached, but the portal has not sent it to the PTA.`
+        ? `${input.request.payeeName}, the ${input.chair.event} Budget Steward signed your request. The co-signed request is attached, but the portal has not sent it to the PTA.`
         : `Thanks, ${input.request.payeeName}. Your signed request is attached, but the portal has not sent it to the PTA.`,
       `To be reimbursed, forward this email, with the PDF still attached, to the PTA's accounts payable team at ${config.apEmail}.`,
       "",
@@ -198,7 +198,7 @@ export function requesterCopyEmail(input: SubmissionEmailInput): { subject: stri
     subject: `Your PTA reimbursement request ${idLabel(input.requestId, input.version)} (${formatMoney(t.reimbursementCents)})`,
     text: [
       input.chair
-        ? `${input.request.payeeName}, the ${input.chair.event} chair signed your request, and it was sent to the PTA's accounts payable team (${config.apEmail}).`
+        ? `${input.request.payeeName}, the ${input.chair.event} Budget Steward signed your request, and it was sent to the PTA's accounts payable team (${config.apEmail}).`
         : `Thanks, ${input.request.payeeName}. Your request was sent to the PTA's accounts payable team (${config.apEmail}).`,
       "They will review it and either pay it by check or send it back with a note.",
       "",
@@ -209,9 +209,9 @@ export function requesterCopyEmail(input: SubmissionEmailInput): { subject: stri
   };
 }
 
-/** "the Fun Run chair (lillie@example.org)", or both co-chairs. */
+/** "the Fun Run Budget Steward (lillie@example.org)", or both when there are two. */
 function chairWho(event: string, chairs: string[]): string {
-  return chairs.length === 1 ? `the ${event} chair (${chairs[0]})` : `the ${event} chairs (${chairs.join(", ")})`;
+  return chairs.length === 1 ? `the ${event} Budget Steward (${chairs[0]})` : `the ${event} Budget Stewards (${chairs.join(", ")})`;
 }
 
 /** What happens once the chair signs, in the requester's terms. */
@@ -221,7 +221,7 @@ function afterChairSigns(request: RequestInput): string {
   }
   return config.sendPacketsTo === "ap"
     ? `Once they sign, it goes to the PTA's accounts payable team (${config.apEmail}) by itself; you don't need to do anything.`
-    : "Once they sign, you'll get the co-signed PDF by email to forward to the PTA. Don't forward this copy: it doesn't have the chair's signature yet.";
+    : "Once they sign, you'll get the co-signed PDF by email to forward to the PTA. Don't forward this copy: it doesn't have the Budget Steward's signature yet.";
 }
 
 /**
@@ -236,11 +236,11 @@ export function requesterSentToChairEmail(input: SubmissionEmailInput, chairs: s
   const reached =
     chairs.length > 0
       ? `Thanks, ${input.request.payeeName}. Your signed request went to ${chairWho(event, chairs)} to sign on the form's VP/Chairman line.`
-      : `Thanks, ${input.request.payeeName}. Your request is signed and waits for the ${event} chair to sign on the form's VP/Chairman line.`;
+      : `Thanks, ${input.request.payeeName}. Your request is signed and waits for the ${event} Budget Steward to sign on the form's VP/Chairman line.`;
   const failed =
-    notReached.length > 0 ? [`The email to ${notReached.join(", ")} didn't go through. Use "Resend to the chair" on your request page to try again: ${page}`] : [];
+    notReached.length > 0 ? [`The email to ${notReached.join(", ")} didn't go through. Use "Resend to the Budget Steward" on your request page to try again: ${page}`] : [];
   return {
-    subject: `Your PTA reimbursement request ${idLabel(input.requestId, input.version)} (${formatMoney(t.reimbursementCents)}) is with the ${event} chair`,
+    subject: `Your PTA reimbursement request ${idLabel(input.requestId, input.version)} (${formatMoney(t.reimbursementCents)}) is with the ${event} Budget Steward`,
     text: [
       reached,
       ...failed,
@@ -293,7 +293,7 @@ export function chairRequestEmail(input: ChairRequestEmailInput): { subject: str
   return {
     subject: `${input.reminder ? "Reminder: please" : "Please"} sign: ${event} reimbursement for ${request.payeeName}, ${formatMoney(t.reimbursementCents)} (${idLabel(input.requestId, input.version)})`,
     text: [
-      `${request.payeeName} asked the PTA to reimburse ${formatMoney(t.reimbursementCents)} of ${event} expenses. As ${event} chair, please check the request and sign it on the form's VP/Chairman line. It goes on to the PTA for payment once you sign.`,
+      `${request.payeeName} asked the PTA to reimburse ${formatMoney(t.reimbursementCents)} of ${event} expenses. As the ${event} Budget Steward, please check the request and sign it on the form's VP/Chairman line. It goes on to the PTA for payment once you sign.`,
       ...(input.version > 1
         ? [`This is version ${input.version}: the request was sent back, and ${request.payeeName} changed it and signed it again. Links from earlier emails about it no longer work.`]
         : []),
@@ -302,7 +302,7 @@ export function chairRequestEmail(input: ChairRequestEmailInput): { subject: str
       `Review and sign: ${input.link}`,
       "",
       `The link works for ${config.chairLinkDays} days and only for you, so please don't forward it.` +
-        (input.chairCount > 1 ? ` The other ${event} chairs got this email too; one signature is enough.` : ""),
+        (input.chairCount > 1 ? ` The other ${event} Budget Stewards got this email too; one signature is enough.` : ""),
       `If something isn't right, don't sign. Send it back from the same page with a note saying what needs to change; ${request.payeeName} gets the note and can fix it. Please don't forward or reply to this email, which holds your link. A reply goes to the PTA.`,
       `New to this? ${input.linkBase}/help/chairs explains it.`,
       "",
@@ -321,7 +321,7 @@ export function chairSignedEmail(input: { requestId: string; version: number; ev
   return {
     subject: `Signed: ${input.event} reimbursement for ${input.payeeName} (${idLabel(input.requestId, input.version)})`,
     text: [
-      `Thanks for signing request ${idLabel(input.requestId, input.version)} as ${input.event} chair. ${next}`,
+      `Thanks for signing request ${idLabel(input.requestId, input.version)} as the ${input.event} Budget Steward. ${next}`,
       "",
       `The co-signed PDF is attached for your records. SHA-256: ${input.sha256}`,
     ].join("\n"),
@@ -552,11 +552,11 @@ export function chairSentBackEmail(input: { requestId: string; version: number; 
   subject: string;
   text: string;
 } {
-  const next = input.mailed ? `the ${input.event} chair to sign, then to two of the PTA's check signers` : `the ${input.event} chair to sign`;
+  const next = input.mailed ? `the ${input.event} Budget Steward to sign, then to two of the PTA's check signers` : `the ${input.event} Budget Steward to sign`;
   return {
     subject: `Sent back: your PTA reimbursement request ${idLabel(input.requestId, input.version)} (${formatMoney(input.amountCents)})`,
     text: [
-      `${input.payeeName}, ${input.chairEmail}, the ${input.event} chair, sent your request ${input.requestId} back instead of signing it.`,
+      `${input.payeeName}, ${input.chairEmail}, the ${input.event} Budget Steward, sent your request ${input.requestId} back instead of signing it.`,
       "",
       "Their note:",
       input.note,
@@ -574,7 +574,7 @@ export function signerSentBackEmail(input: { requestId: string; version: number;
   subject: string;
   text: string;
 } {
-  const next = input.event ? `the ${input.event} chair and then two of the PTA's check signers` : "two of the PTA's check signers";
+  const next = input.event ? `the ${input.event} Budget Steward and then two of the PTA's check signers` : "two of the PTA's check signers";
   return {
     subject: `Sent back: your PTA reimbursement request ${idLabel(input.requestId, input.version)} (${formatMoney(input.amountCents)})`,
     text: [
@@ -611,7 +611,7 @@ export function apReturnedEmail(input: {
   /** Whether the request can be fixed and re-signed: one from before the portal kept its JSON can't, and the requester starts a new one. */
   canFix: boolean;
 }): { subject: string; text: string } {
-  const signers = [input.chairEvent ? `the ${input.chairEvent} chair` : "", input.mailed ? "two of the PTA's check signers" : ""].filter(Boolean);
+  const signers = [input.chairEvent ? `the ${input.chairEvent} Budget Steward` : "", input.mailed ? "two of the PTA's check signers" : ""].filter(Boolean);
   const next = signers.length ? `The new version goes to ${signers.join(" and then ")} to sign again, then back to the PTA.` : "The new version comes straight back to the PTA.";
   const voided = input.mailed ? "The payment the PTA set up with its bank has been cancelled." : "The check written for it has been voided and won't be sent.";
   const whatNext = input.canFix

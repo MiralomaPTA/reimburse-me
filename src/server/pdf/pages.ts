@@ -166,16 +166,16 @@ export interface CountersignaturePageInput {
 /** Added after the requester's audit page when the event chair signs: who countersigned, how, and what. */
 export async function appendCountersignaturePage(doc: PDFDocument, input: CountersignaturePageInput): Promise<void> {
   const w = await writer(doc);
-  w.heading("Event chair signature record");
+  w.heading("Budget Steward signature record");
   w.paragraph(
-    `This page was added by the Miraloma PTA reimbursement portal when the ${input.event} chair signed request ${input.requestId}. ` +
-      `The ${input.requesterPages} pages before it are the packet ${input.payeeName} signed, with the chair's signature added on the VP/Chairman line.`,
+    `This page was added by the Miraloma PTA reimbursement portal when the ${input.event} Budget Steward signed request ${input.requestId}. ` +
+      `The ${input.requesterPages} pages before it are the packet ${input.payeeName} signed, with the Budget Steward's signature added on the VP/Chairman line.`,
   );
   w.space(6);
   w.sub("Signer");
   w.field("Name", input.name);
   w.field("Email", input.chairEmail);
-  w.field("Signed as", `Chair, ${input.event}`);
+  w.field("Signed as", `Budget Steward, ${input.event}`);
   w.field("Signing link", `Emailed to ${input.chairEmail}${input.linkSentAt ? ` on ${formatDateTime(input.linkSentAt)}` : ""}; the link works only for this request`);
   w.space(6);
   w.sub("Signature");
@@ -278,7 +278,7 @@ export async function appendSignersPage(doc: PDFDocument, input: SignersPageInpu
 /** Footers for pages added after the packet was first signed; the original pages keep theirs. */
 export async function stampAddedFooters(doc: PDFDocument, fromIndex: number, requestId: string, addedAt: Date): Promise<void> {
   const helv = await doc.embedFont(StandardFonts.Helvetica);
-  const left = `Request ${requestId} - chair signature added ${formatDateTime(addedAt)}`;
+  const left = `Request ${requestId} - Budget Steward signature added ${formatDateTime(addedAt)}`;
   doc.getPages().forEach((page, i) => {
     if (i < fromIndex) return;
     const { width } = page.getSize();

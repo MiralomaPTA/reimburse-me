@@ -1,4 +1,5 @@
 import type { RequestStatus } from "@/server/adapters/types";
+import { statusLabel } from "@/lib/status-label";
 
 const styles: Record<RequestStatus, string> = {
   "Awaiting chair": "bg-violet-50 text-violet-800 border-violet-200",
@@ -12,5 +13,5 @@ const styles: Record<RequestStatus, string> = {
 
 export function StatusBadge({ status }: { status: RequestStatus }) {
   const style = styles[status] ?? styles.Submitted;
-  return <span className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${style}`}>{status}</span>;
+  return <span className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${style}`}>{statusLabel(status)}</span>;
 }

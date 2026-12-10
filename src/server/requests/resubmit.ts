@@ -43,11 +43,11 @@ export function returnSource(row: Pick<RequestRow, "chair_step" | "signers_step"
   return "ap";
 }
 
-/** Who sent `row` back, in the requester's words: "the Fun Run chair (lillie@example.org)". */
+/** Who sent `row` back, in the requester's words: "the Fun Run Budget Steward (lillie@example.org)". */
 export async function returnedBy(row: RequestRow, signatures: Adapters["signatures"]): Promise<string> {
   switch (returnSource(row)) {
     case "chair":
-      return `the ${row.event} chair${row.returned_by ? ` (${row.returned_by})` : ""}`;
+      return `the ${row.event} Budget Steward${row.returned_by ? ` (${row.returned_by})` : ""}`;
     case "signer": {
       const record = await sentBackBy(signatures, row);
       return record?.signer_name ? `${record.signer_name}, one of the PTA's check signers` : "one of the PTA's check signers";

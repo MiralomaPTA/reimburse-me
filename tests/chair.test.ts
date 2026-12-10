@@ -64,13 +64,13 @@ describe("the event chair step", () => {
     expect(toLillie.text).toContain("Please don't forward or reply to this email, which holds your link.");
     expect(toLillie.attachments?.[0].filename).toBe(`${result.requestId}.pdf`);
     expect(toLillie.text).toContain("Fun Run budget: $500.00. Before this request $0.00 was claimed, $500.00 left; after it, $490.00 left.");
-    expect(toLillie.text).toContain("The other Fun Run chairs got this email too");
+    expect(toLillie.text).toContain("The other Fun Run Budget Stewards got this email too");
     expect(toLillie.text).not.toContain("Paid from");
     expect(linkIn(toLillie).token).not.toBe(linkIn(mailer.to(NORTON)[0]).token);
 
     const [toMe] = mailer.to(ME);
-    expect(toMe.subject).toContain("is with the Fun Run chair");
-    expect(toMe.text).toContain(`went to the Fun Run chairs (${LILLIE}, ${NORTON})`);
+    expect(toMe.subject).toContain("is with the Fun Run Budget Steward");
+    expect(toMe.text).toContain(`went to the Fun Run Budget Stewards (${LILLIE}, ${NORTON})`);
 
     const stored = await loadStoredRequest(files, log.rows[0].request_file_id);
     expect(stored).toMatchObject({ requestId: result.requestId, version: 1, requesterEmail: ME, request: { event: "Fun Run" } });
@@ -100,12 +100,12 @@ describe("the event chair step", () => {
     expect(files.files.get(pdfFileId)!.bytes).toEqual(original);
 
     const [toAp] = mailer.to(config.apEmail);
-    expect(toAp.text).toContain("signed by the Fun Run chair");
-    expect(toAp.text).toContain(`Signed by the Fun Run chair: Lillie Coit <${LILLIE}>`);
-    expect(toAp.text).toContain("Chair's note: Water station");
+    expect(toAp.text).toContain("signed by the Fun Run Budget Steward");
+    expect(toAp.text).toContain(`Signed by the Fun Run Budget Steward: Lillie Coit <${LILLIE}>`);
+    expect(toAp.text).toContain("Budget Steward's note: Water station");
     expect(toAp.text).toContain(`SHA-256: ${result.sha256}`);
     expect(toAp.attachments?.[0].filename).toBe(`${requestId}-cosigned.pdf`);
-    expect(mailer.to(ME)[0].text).toContain("the Fun Run chair signed your request, and it was sent to the PTA's accounts payable team");
+    expect(mailer.to(ME)[0].text).toContain("the Fun Run Budget Steward signed your request, and it was sent to the PTA's accounts payable team");
     expect(mailer.to(LILLIE)[0].subject).toBe(`Signed: Fun Run reimbursement for Pat Teacher (${requestId})`);
 
     // The co-chair's link now says it's done.
@@ -140,7 +140,7 @@ describe("the event chair step", () => {
     await sign(adapters, link);
     expect(mailer.to(config.apEmail)).toEqual([]);
     const [toMe] = mailer.to(ME);
-    expect(toMe.text).toContain("the Fun Run chair signed your request. The co-signed request is attached, but the portal has not sent it to the PTA.");
+    expect(toMe.text).toContain("the Fun Run Budget Steward signed your request. The co-signed request is attached, but the portal has not sent it to the PTA.");
     expect(toMe.attachments?.[0].filename).toBe(`${requestId}-cosigned.pdf`);
   }, 30_000);
 
@@ -182,7 +182,7 @@ describe("the event chair step", () => {
     const result = await failing.submit();
     expect(result.emailed).toBe(false);
     expect(failing.log.rows[0]).toMatchObject({ status: "Awaiting chair", chair_sent_at: "" });
-    expect(failing.log.rows[0].notes).toContain("Email to the chair");
+    expect(failing.log.rows[0].notes).toContain("Email to the Budget Steward");
     failing.mailer.failingFor = [];
     await expect(resendToChair({ requestId: result.requestId, requesterEmail: ME, linkBase: "x" }, failing.adapters)).resolves.toEqual({ sentTo: [LILLIE, NORTON] });
   }, 30_000);
@@ -310,7 +310,7 @@ describe("the event chair step", () => {
     mailer.failingFor = [LILLIE];
     const result = await sign(adapters, link);
     expect(result).toMatchObject({ emailed: true, chairCopied: false });
-    expect(log.rows[0].notes).toContain(`The chair's copy (to ${LILLIE}) failed`);
+    expect(log.rows[0].notes).toContain(`The Budget Steward's copy (to ${LILLIE}) failed`);
   }, 30_000);
 
   it("words an already-signed link without a date when the Sheet has none", async () => {

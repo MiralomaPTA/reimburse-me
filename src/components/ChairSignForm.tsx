@@ -107,7 +107,7 @@ export function ChairSignForm({
         <h2 className="text-lg font-semibold">Sent back</h2>
         <p className="text-sm">
           {done.emailed
-            ? `${payeeName} has your note, and can fix the request and sign it again. If they do, the new version comes back to the ${event} chairs to sign, with a new email.`
+            ? `${payeeName} has your note, and can fix the request and sign it again. If they do, the new version comes back to the ${event} Budget Steward to sign, with a new email.`
             : `The request is sent back, but the email with your note didn't go out. Please let ${payeeName} know what needs to change.`}
         </p>
       </div>
@@ -154,7 +154,7 @@ export function ChairSignForm({
   return (
     <div className="space-y-4">
       <div className="card space-y-4">
-        <h2 className="text-lg font-semibold">Sign as {event} chair</h2>
+        <h2 className="text-lg font-semibold">Sign as the {event} Budget Steward</h2>
         {pressed === "sign" && problemBox}
         <div>
           <label htmlFor="chairName" className="label">
@@ -198,7 +198,7 @@ export function ChairSignForm({
         <div className="mt-4 space-y-3">
           <p className="text-sm text-neutral-600">
             {payeeName} gets your note by email and can fix the request and sign it again. Nobody can sign this version once it&apos;s sent back; a fixed one comes
-            back to the {event} chairs to sign.
+            back to the {event} Budget Steward to sign.
           </p>
           <label htmlFor="sendBackNote" className="label">
             What needs to change?

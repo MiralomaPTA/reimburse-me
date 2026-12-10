@@ -21,7 +21,7 @@ export const linkMinutes = config.magicLinkMinutes;
 export const mailingInGuides = () => config.mailedChecks === "everyone" && config.checkSigners.length >= 2 && config.billPayAccounts.length > 0;
 
 /** The statuses *My requests* can show, with "Awaiting signers" once the guides describe mailing. */
-export const statusList = () => `Awaiting chair, ${mailingInGuides() ? "Awaiting signers, " : ""}Submitted, Approved, Check written, Returned or Paid`;
+export const statusList = () => `Awaiting Budget Steward, ${mailingInGuides() ? "Awaiting signers, " : ""}Submitted, Approved, Check written, Returned or Paid`;
 
 /** What a mailed check does before it reaches the PTA; nothing while the guides leave mailing out. */
 function MailStep() {
@@ -69,8 +69,8 @@ export function EventQuestion() {
   return (
     <p>
       If the spending was for a PTA event, like the Fun Run or the Fall Festival, choose it under <strong>Which PTA event was this for?</strong> The portal
-      picks it for you when your description names the event; change it if that&apos;s wrong. The event&apos;s chair then signs the form too, before it goes
-      on to the PTA. For classroom supplies and anything else, leave it on &quot;Not for an event&quot;.
+      picks it for you when your description names the event; change it if that&apos;s wrong. The event&apos;s Budget Steward then signs the form too, before
+      it goes on to the PTA. For classroom supplies and anything else, leave it on &quot;Not for an event&quot;.
     </p>
   );
 }
@@ -79,13 +79,13 @@ export function EventQuestion() {
 function ChairStep() {
   return (
     <p>
-      <strong>For a PTA event,</strong> your request goes to the event&apos;s chair first, to sign the form&apos;s VP/Chairman line. <strong>My requests</strong>{" "}
-      shows it as &quot;Awaiting chair&quot; until they do.{" "}
+      <strong>For a PTA event,</strong> your request goes to the event&apos;s Budget Steward first, to sign the form&apos;s VP/Chairman line. <strong>My requests</strong>{" "}
+      shows it as &quot;Awaiting Budget Steward&quot; until they do.{" "}
       {config.sendPacketsTo === "ap"
         ? "Then it goes on to the accounts payable team by itself, and you get a copy of the co-signed form."
         : "Then you get the co-signed form by email; that's the one to forward."}{" "}
-      If the chair hasn&apos;t signed after a day, open the request and tap <strong>Resend to the chair</strong>. If you chair the event yourself, this step is
-      skipped.
+      If the Budget Steward hasn&apos;t signed after a day, open the request and tap <strong>Resend to the Budget Steward</strong>. If you&apos;re the
+      event&apos;s Budget Steward yourself, this step is skipped.
     </p>
   );
 }
@@ -141,7 +141,7 @@ export function WhatHappensNext({ check, stipendNote = false, children }: { chec
   return (
     <Section title="Step 5: Send it to the PTA, and get paid">
       <p>
-        Right away (for a PTA event, once its chair has signed too; see below), you&apos;ll get an email with your signed request attached as a PDF.{" "}
+        Right away (for a PTA event, once its Budget Steward has signed too; see below), you&apos;ll get an email with your signed request attached as a PDF.{" "}
         <strong>Forward that email, with the PDF still attached, to {ap}.</strong>{" "}
         That&apos;s the PTA&apos;s accounts payable team. While the portal is new, this one forwarding step is how your request reaches them.
       </p>
@@ -208,7 +208,7 @@ export function commonQuestions(exampleId: string) {
     help: { q: "Who do I ask for help?", a: <>Email {ap} for anything about a payment.</> },
     event: {
       q: "It asks which PTA event this was for.",
-      a: "That's for spending on a PTA event, like the Fun Run. Pick the event and its chair signs the form before it goes to the PTA. For anything else, leave it on \"Not for an event\".",
+      a: "That's for spending on a PTA event, like the Fun Run. Pick the event and its Budget Steward signs the form before it goes to the PTA. For anything else, leave it on \"Not for an event\".",
     },
     signersSlow: {
       q: "My mailed check is still \"Awaiting signers\".",
@@ -230,13 +230,13 @@ export function commonQuestions(exampleId: string) {
       ),
     },
     chairSlow: {
-      q: "The event chair hasn't signed yet.",
+      q: "The Budget Steward hasn't signed yet.",
       a: (
         <>
           Open the request from <strong>My requests</strong>. It says who it was sent to and when, and once a day has passed you can tap{" "}
-          <strong>Resend to the chair</strong> to send them a fresh link. If the email didn&apos;t reach one of the chairs, you can send it to them
-          right away. If the chair can&apos;t sign, because they&apos;ve stepped down or are away, ask the PTA at {ap} to change the event&apos;s chair. Once
-          they have, the request page lets you send it to the new chair right away.
+          <strong>Resend to the Budget Steward</strong> to send them a fresh link. If the email didn&apos;t reach one of the event&apos;s Budget Stewards, you
+          can send it to them right away. If the Budget Steward can&apos;t sign, because they&apos;ve stepped down or are away, ask the PTA at {ap} to change
+          the event&apos;s Budget Steward. Once they have, the request page lets you send it to the new Budget Steward right away.
         </>
       ),
     },

@@ -103,7 +103,7 @@ export interface FixInfo {
   requestId: string;
   /** The version the form is filled in from; signing makes the next one. */
   version: number;
-  /** Who sent it back, in words ("the Fun Run chair (lillie@example.org)"), and their note. */
+  /** Who sent it back, in words ("the Fun Run Budget Steward (lillie@example.org)"), and their note. */
   by: string;
   note: string;
   /** The request as that version was signed. */
@@ -192,9 +192,9 @@ function afterSigning(eventName: string, events: FormEvent[], email: string, mai
   if (!event) return null;
   const routing = chairRouting(event, email);
   const pta = mailed ? "two of the PTA's check signers" : "the PTA";
-  if (routing.step === "Skipped: requester is a chair") return `You're a ${event.name} chair, so this goes straight to ${pta}.`;
-  if (routing.step !== "Waiting") return `No chair is listed for ${event.name}, so this goes straight to ${pta}.`;
-  const who = routing.chairs.length === 1 ? `the ${event.name} chair (${routing.chairs[0]})` : `the ${event.name} chairs (${routing.chairs.join(", ")})`;
+  if (routing.step === "Skipped: requester is a chair") return `You're the ${event.name} Budget Steward, so this goes straight to ${pta}.`;
+  if (routing.step !== "Waiting") return `No Budget Steward is listed for ${event.name}, so this goes straight to ${pta}.`;
+  const who = routing.chairs.length === 1 ? `the ${event.name} Budget Steward (${routing.chairs[0]})` : `the ${event.name} Budget Stewards (${routing.chairs.join(", ")})`;
   return `After you sign, this goes to ${who} to sign, then to ${pta}.`;
 }
 
@@ -204,7 +204,7 @@ function afterSigningPreview(input: RequestInput, events: FormEvent[], email: st
   const event = findEvent(events, input.event);
   const routing = event ? chairRouting(event, email) : null;
   const mailTo = `Then the PTA's bank mails your check to ${formatAddress(input)}.`;
-  if (event && routing?.step === "Waiting") return `After you sign, this goes to the ${event.name} chair to sign, then to two of the PTA's check signers. ${mailTo}`;
+  if (event && routing?.step === "Waiting") return `After you sign, this goes to the ${event.name} Budget Steward to sign, then to two of the PTA's check signers. ${mailTo}`;
   return `After you sign, two of the PTA's check signers approve the payment. ${mailTo}`;
 }
 
@@ -594,12 +594,12 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
     return (
       <div className="mx-auto max-w-lg space-y-4">
         <h1 className="text-2xl font-semibold">
-          {chair ? `Sent to the ${chair.event} chair` : signers ? "Sent to the PTA's check signers" : toAp ? "Sent to the PTA" : "Signed and ready to send"}
+          {chair ? `Sent to the ${chair.event} Budget Steward` : signers ? "Sent to the PTA's check signers" : toAp ? "Sent to the PTA" : "Signed and ready to send"}
         </h1>
         {chair ? (
           <p className="text-neutral-700">
             Your request <strong>{doneLabel}</strong> is signed and{" "}
-            {chair.sentTo.length > 0 ? `on its way to the ${chair.event} chair (${chair.sentTo.join(", ")})` : `waits for the ${chair.event} chair`} to sign on
+            {chair.sentTo.length > 0 ? `on its way to the ${chair.event} Budget Steward (${chair.sentTo.join(", ")})` : `waits for the ${chair.event} Budget Steward`} to sign on
             the form&apos;s VP/Chairman line.{" "}
             {mailTo
               ? `Once they sign, two of the PTA's check signers approve the payment. Then the PTA's bank mails your check to ${mailTo}.`
@@ -639,10 +639,10 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
             {chair.notReached.length > 0 ? (
               <>
                 The request was recorded, but the email to {chair.notReached.join(", ")} didn&apos;t go through. Open the request below and use &quot;Resend
-                to the chair&quot; there.
+                to the Budget Steward&quot; there.
               </>
             ) : (
-              <>The request was recorded and sent to the chair, but the copy to you didn&apos;t go through. The signed PDF is on the request below.</>
+              <>The request was recorded and sent to the Budget Steward, but the copy to you didn&apos;t go through. The signed PDF is on the request below.</>
             )}
           </p>
         )}

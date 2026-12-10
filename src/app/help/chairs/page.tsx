@@ -7,11 +7,11 @@ import sign from "@/images/help/chair/sign.png";
 import signedAp from "@/images/help/chair/signed-ap.png";
 import signedRequester from "@/images/help/chair/signed-requester.png";
 
-const title = "Signing reimbursements: a guide for event chairs";
+const title = "Signing reimbursements: a guide for Budget Stewards";
 
 export const metadata: Metadata = { title };
 
-/** Linked from the email that asks an event chair to sign. Chairs have no account, so this is all they see of the portal besides their link. */
+/** Linked from the email that asks an event's Budget Steward (its chair, in the Events tab) to sign. They have no account, so this is all they see of the portal besides their link. */
 export default function ChairGuidePage() {
   const ap = <MailtoLink email={config.apEmail} />;
   const toAp = config.sendPacketsTo === "ap";
@@ -21,8 +21,8 @@ export default function ChairGuidePage() {
       lead={
         <>
           <p>
-            When someone asks the PTA to pay them back for money spent on your event, the request comes to you first. You check it and sign the PTA
-            form&apos;s &quot;Signature of VP/Chairman for Program/Event&quot; line. Then it goes on to the PTA for payment.
+            As an event&apos;s Budget Steward, you look after its budget. When someone asks the PTA to pay them back for money spent on your event, the request
+            comes to you first. You check it and sign the PTA form&apos;s &quot;Signature of VP/Chairman for Program/Event&quot; line. Then it goes on to the PTA for payment.
           </p>
           <p>It takes a minute or two, straight from the email, on your phone or a computer. There&apos;s no account or password.</p>
         </>
@@ -34,8 +34,8 @@ export default function ChairGuidePage() {
           bought and has the signed request attached, receipts included. Tap the <strong>Review and sign</strong> link in it.
         </p>
         <p>
-          The link works for {config.chairLinkDays} days and only for you, so please don&apos;t forward it. If your event has co-chairs, each of you gets your
-          own email; one signature is enough.
+          The link works for {config.chairLinkDays} days and only for you, so please don&apos;t forward it. If your event has more than one Budget Steward, each of
+          you gets your own email; one signature is enough.
         </p>
       </Section>
 
@@ -57,7 +57,7 @@ export default function ChairGuidePage() {
           sign with your finger. Add a note for the PTA if it helps, like what the purchase was for at the event. Tick the box and tap{" "}
           <strong>Sign</strong>.
         </p>
-        <Shot src={sign} alt="The Sign as chair box, with a name, a note to the PTA and the consent box" />
+        <Shot src={sign} alt="The Sign as the Budget Steward box, with a name, a note to the PTA and the consent box" />
       </Section>
 
       <Section title="What happens next">
@@ -98,15 +98,15 @@ export default function ChairGuidePage() {
               q: "The link says it isn't valid or has expired.",
               a: (
                 <>
-                  Links work for {config.chairLinkDays} days. Ask the person who sent the request to tap <strong>Resend to the chair</strong> on their request
+                  Links work for {config.chairLinkDays} days. Ask the person who sent the request to tap <strong>Resend to the Budget Steward</strong> on their request
                   page, and you&apos;ll get a fresh link.
                 </>
               ),
             },
-            { q: "My co-chair already signed.", a: "Then there's nothing more to do. Your link will say who signed and when." },
+            { q: "Another Budget Steward for my event already signed.", a: "Then there's nothing more to do. Your link will say who signed and when." },
             {
               q: "Why me?",
-              a: <>The PTA keeps a list of events and their chairs. If you&apos;re no longer the chair, or someone else should sign, email {ap}.</>,
+              a: <>The PTA keeps a list of events and their Budget Stewards. If you&apos;re no longer the Budget Steward, or someone else should sign, email {ap}.</>,
             },
             { q: "Who do I ask for help?", a: <>Email {ap}.</> },
           ]}

@@ -18,7 +18,7 @@ const guides = [
   },
   {
     href: "/help/chairs",
-    title: "I chair a PTA event",
+    title: "I'm a Budget Steward for a PTA event",
     blurb: "Got an email asking you to sign someone's reimbursement? What to check, what your event's budget shows, and how to sign.",
   },
   {

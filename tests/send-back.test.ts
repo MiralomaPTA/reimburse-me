@@ -79,7 +79,7 @@ describe("sending back and fixing a request", () => {
       expect(back.subject).toBe(`Sent back: your PTA reimbursement request ${requestId} ($10.00)`);
       // The email holds no signing link, so replies can go to the chair who sent it back.
       expect(back.replyTo).toBe(LILLIE);
-      expect(back.text).toContain(`${LILLIE}, the Fun Run chair, sent your request ${requestId} back instead of signing it.`);
+      expect(back.text).toContain(`${LILLIE}, the Fun Run Budget Steward, sent your request ${requestId} back instead of signing it.`);
       expect(back.text).toContain("The second receipt is for the Book Fair.");
       expect(back.text).toContain(`Fix it here: ${LINK_BASE}/requests/${requestId}/fix`);
       expect(back.text).not.toMatch(/\/chair\//);
@@ -99,7 +99,7 @@ describe("sending back and fixing a request", () => {
       const lillie = linkIn(mailer.to(LILLIE)[0]);
       await expect(sendBack(lillie, "   ")).rejects.toThrow("Say what needs to change");
       eventRows[0] = funRun({ chair_email: NORTON });
-      await expect(sendBack(lillie)).rejects.toThrow(`${LILLIE} isn't listed as a Fun Run chair any more`);
+      await expect(sendBack(lillie)).rejects.toThrow(`${LILLIE} isn't listed as a Fun Run Budget Steward any more`);
       expect(log.rows[0]).toMatchObject({ status: "Awaiting chair", chair_step: "Waiting", returned_note: "", lock: "" });
     }, 30_000);
 
@@ -126,7 +126,7 @@ describe("sending back and fixing a request", () => {
       mailer.failingFor = [ME];
       expect(await sendBack(lillie)).toEqual({ emailed: false });
       expect(log.rows[0]).toMatchObject({ status: "Returned", chair_step: "Sent back" });
-      expect(log.rows[0].notes).toContain("Email that the Fun Run chair sent it back failed");
+      expect(log.rows[0].notes).toContain("Email that the Fun Run Budget Steward sent it back failed");
     }, 30_000);
   });
 
@@ -179,7 +179,7 @@ describe("sending back and fixing a request", () => {
         requestId,
         version: 2,
         request: { purpose: "Fun Run water station", event: "Fun Run" },
-        answers: { note: "The second receipt is for the Book Fair.", by: `the Fun Run chair (${LILLIE})`, at: before.returned_at },
+        answers: { note: "The second receipt is for the Book Fair.", by: `the Fun Run Budget Steward (${LILLIE})`, at: before.returned_at },
         packet: { sha256: result.sha256 },
       });
 
@@ -188,7 +188,7 @@ describe("sending back and fixing a request", () => {
       const [toLillie] = mailer.to(LILLIE);
       expect(toLillie.subject).toBe(`Please sign: Fun Run reimbursement for Pat Teacher, $10.00 (${requestId}, version 2)`);
       expect(toLillie.text).toContain("This is version 2: the request was sent back, and Pat Teacher changed it and signed it again.");
-      expect(toLillie.text).toMatch(new RegExp(`Sent back by the Fun Run chair \\(${LILLIE}\\) on \\w+ \\d+, with this note: The second receipt is for the Book Fair\\.`));
+      expect(toLillie.text).toMatch(new RegExp(`Sent back by the Fun Run Budget Steward \\(${LILLIE}\\) on \\w+ \\d+, with this note: The second receipt is for the Book Fair\\.`));
       expect(toLillie.attachments?.[0].filename).toBe(`${requestId}-v2.pdf`);
       expect(mailer.to(ME)[0].subject).toContain(`${requestId}, version 2`);
 
@@ -217,7 +217,7 @@ describe("sending back and fixing a request", () => {
       expect(mailer.to(LILLIE)).toEqual([]);
       const [toAp] = mailer.to(config.apEmail);
       expect(toAp.subject).toContain(`${requestId}, version 2`);
-      expect(toAp.text).toContain(`Sent back by the Fun Run chair (${LILLIE})`);
+      expect(toAp.text).toContain(`Sent back by the Fun Run Budget Steward (${LILLIE})`);
       expect(toAp.text).toContain("This wasn't for the Fun Run.");
     }, 30_000);
 
@@ -363,7 +363,7 @@ describe("sending back and fixing a request", () => {
       w.mailer.sent = [];
       const note = "Mail it to 123 Main St Apt 5 instead; Apt 4 was a typo.";
       await sendBackAsSigner({ ...alioto, slot: 1, version: 1, ip: "", userAgent: "", linkBase: LINK_BASE, name: "Joseph Alioto", note }, w.adapters);
-      expect(w.mailer.to(ME)[0].text).toContain("The new version needs the Fun Run chair and then two of the PTA's check signers to sign it again.");
+      expect(w.mailer.to(ME)[0].text).toContain("The new version needs the Fun Run Budget Steward and then two of the PTA's check signers to sign it again.");
 
       w.mailer.sent = [];
       await w.resubmit(requestId, { ...mailed, address: "123 Main St Apt 5" });
@@ -408,7 +408,7 @@ describe("sending back and fixing a request", () => {
 
   describe("which return a version answers", () => {
     it("tells the chair a check signer's or AP's return only by who sent it", () => {
-      const chair = { note: "Wrong event.", by: `the Fun Run chair (${LILLIE})`, from: "chair" as const, at: "" };
+      const chair = { note: "Wrong event.", by: `the Fun Run Budget Steward (${LILLIE})`, from: "chair" as const, at: "" };
       expect(answersForChair(chair)).toBe(chair);
       expect(answersForChair({ ...chair, from: "signer", by: "Joseph Alioto, one of the PTA's check signers" })).toEqual({ ...chair, from: "signer", by: "one of the PTA's check signers", note: "" });
       expect(answersForChair({ ...chair, from: "ap", by: "the PTA's accounts payable team" })).toMatchObject({ by: "the PTA's accounts payable team", note: "" });

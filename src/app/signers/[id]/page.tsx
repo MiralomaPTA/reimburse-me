@@ -112,7 +112,7 @@ export default async function SignerPage(props: PageProps<"/signers/[id]">) {
           <Row label="Signed" value={formatDateTime(new Date(stored.submittedAt))} />
           <Row label="Expenditure was for" value={request.purpose} />
           {row.event && <Row label="Event" value={row.event} />}
-          {chair && <Row label="Event chair" value={"skipped" in chair ? chair.skipped : `Signed by ${chair.name}, ${formatDateTime(chair.signedAt)}`} />}
+          {chair && <Row label="Budget Steward" value={"skipped" in chair ? chair.skipped : `Signed by ${chair.name}, ${formatDateTime(chair.signedAt)}`} />}
         </dl>
         <div>
           <h3 className="mb-2 text-sm font-medium text-neutral-500">Line items</h3>

@@ -166,7 +166,7 @@ describe("Return with a note", () => {
   it("tells the requester who signs the new version: the chair who signed this one, and the check signers for bill pay", async () => {
     const { by, adapters, mailer } = setup({ event: "Fun Run", chair_step: "Signed", check_delivery: "mail", request_file_id: "json-1", signers_step: "Signed" });
     await returnRequest({ ...by, note, linkBase: LINK_BASE }, adapters);
-    expect(mailer.sent[0].text).toContain("goes to the Fun Run chair and then two of the PTA's check signers to sign again");
+    expect(mailer.sent[0].text).toContain("goes to the Fun Run Budget Steward and then two of the PTA's check signers to sign again");
   });
 
   it("is still returned when the email fails, and the row says so", async () => {

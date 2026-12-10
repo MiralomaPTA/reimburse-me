@@ -158,20 +158,20 @@ export function chairStateMessage(state: Exclude<ChairLinkState, { kind: "ready"
     case "stale":
       return "This request was signed again since this link was sent. Use the link in the newest email about it.";
     case "not-chair":
-      return `${state.link.email} isn't listed as a ${state.row.event} chair any more. If that's a mistake, ask the PTA at ${config.apEmail}.`;
+      return `${state.link.email} isn't listed as a ${state.row.event} Budget Steward any more. If that's a mistake, ask the PTA at ${config.apEmail}.`;
     case "signed": {
       const at = parseDate(state.row.chair_signed_at);
-      return `This request was already signed by ${state.row.chair_name || state.row.chair_signed_by || "a chair"}${at ? ` on ${formatDateTime(at)}` : ""}.`;
+      return `This request was already signed by ${state.row.chair_name || state.row.chair_signed_by || "a Budget Steward"}${at ? ` on ${formatDateTime(at)}` : ""}.`;
     }
     case "closed":
       if (state.row.chair_step === "Sent back") {
         const at = parseDate(state.row.returned_at);
         return (
           `This request was sent back to ${state.row.payee_name || "the requester"}${state.row.returned_by ? ` by ${state.row.returned_by}` : ""}${at ? ` on ${formatMonthDay(at)}` : ""}, ` +
-          "so there's nothing to sign. If they fix it and sign it again, the chairs get a new email."
+          "so there's nothing to sign. If they fix it and sign it again, the Budget Stewards get a new email."
         );
       }
-      return "This request isn't waiting for a chair's signature any more.";
+      return "This request isn't waiting for a Budget Steward's signature any more.";
   }
 }
 
@@ -225,8 +225,8 @@ export async function signAsChair(input: ChairSignInput, adapters: Adapters): Pr
 
   const signed = await withRequestLock(log, requestId, async (row) => {
     // Checked again under the lock: a co-chair may have signed since the page loaded.
-    if (row.chair_step === "Signed") throw new ChairError(`${row.chair_name || row.chair_signed_by || `Another ${event} chair`} signed this request a moment ago.`);
-    if (row.status !== "Awaiting chair" || versionOf(row) !== link.version) throw new ChairError("This request isn't waiting for a chair's signature any more.");
+    if (row.chair_step === "Signed") throw new ChairError(`${row.chair_name || row.chair_signed_by || `Another ${event} Budget Steward`} signed this request a moment ago.`);
+    if (row.status !== "Awaiting chair" || versionOf(row) !== link.version) throw new ChairError("This request isn't waiting for a Budget Steward's signature any more.");
 
     // Countersign only the exact file the requester signed.
     const original = await files.getFileBytes(row.pdf_file_id);
@@ -271,7 +271,7 @@ export async function signAsChair(input: ChairSignInput, adapters: Adapters): Pr
     };
     return { patch, result: { row: { ...row, ...patch }, packet, filename } };
   }).catch((error: unknown) => {
-    if (error instanceof BusyError) throw new ChairError("This request is being signed right now, perhaps by a co-chair. Reload the page in a minute to see whether it went through.");
+    if (error instanceof BusyError) throw new ChairError("This request is being signed right now, perhaps by another Budget Steward. Reload the page in a minute to see whether it went through.");
     throw error;
   });
 
@@ -289,7 +289,7 @@ export async function signAsChair(input: ChairSignInput, adapters: Adapters): Pr
     emailed = sent.sent.length > 0;
     if (sent.error) {
       console.error(`[chair] could not send ${requestId} to the check signers: ${sent.error}`);
-      problems.push(`Email to the check signers${sent.failed.length ? ` (${sent.failed.join(", ")})` : ""} failed after the chair signed: ${sent.error}`);
+      problems.push(`Email to the check signers${sent.failed.length ? ` (${sent.failed.join(", ")})` : ""} failed after the Budget Steward signed: ${sent.error}`);
       await log.update(requestId, reachedCells(sent.sent)).catch(() => undefined);
     }
   } else {
@@ -316,7 +316,7 @@ export async function signAsChair(input: ChairSignInput, adapters: Adapters): Pr
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error(`[chair] could not send ${requestId} on: ${message}`);
-      problems.push(`Email failed after the chair signed: ${message}`);
+      problems.push(`Email failed after the Budget Steward signed: ${message}`);
       emailed = false;
     }
   }
@@ -327,7 +327,7 @@ export async function signAsChair(input: ChairSignInput, adapters: Adapters): Pr
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`[chair] could not send the chair their copy of ${requestId}: ${message}`);
-    problems.push(`The chair's copy (to ${link.email}) failed: ${message}`);
+    problems.push(`The Budget Steward's copy (to ${link.email}) failed: ${message}`);
     chairCopied = false;
   }
   await appendNotes(log, requestId, problems);
@@ -361,12 +361,12 @@ export async function sendBackAsChair(input: ChairSendBackInput, adapters: Pick<
 
   const row = await withRequestLock(log, checked.row.request_id, async (current) => {
     // Checked again under the lock: a co-chair may have signed or sent it back since the page loaded.
-    if (current.chair_step === "Signed") throw new ChairError(`${current.chair_name || current.chair_signed_by || `Another ${current.event} chair`} signed this request a moment ago.`);
-    if (current.status !== "Awaiting chair" || versionOf(current) !== link.version) throw new ChairError("This request isn't waiting for a chair's signature any more.");
+    if (current.chair_step === "Signed") throw new ChairError(`${current.chair_name || current.chair_signed_by || `Another ${current.event} Budget Steward`} signed this request a moment ago.`);
+    if (current.status !== "Awaiting chair" || versionOf(current) !== link.version) throw new ChairError("This request isn't waiting for a Budget Steward's signature any more.");
     const patch: Partial<RequestRow> = { status: "Returned", chair_step: "Sent back", returned_note: note, returned_by: chair, returned_at: now.toISOString() };
     return { patch, result: { ...current, ...patch } };
   }).catch((error: unknown) => {
-    if (error instanceof BusyError) throw new ChairError("Someone is signing or sending back this request right now, perhaps a co-chair. Reload the page in a minute to see where it stands.");
+    if (error instanceof BusyError) throw new ChairError("Someone is signing or sending back this request right now, perhaps another Budget Steward. Reload the page in a minute to see where it stands.");
     throw error;
   });
 
@@ -387,7 +387,7 @@ export async function sendBackAsChair(input: ChairSendBackInput, adapters: Pick<
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error(`[chair] the sent-back email for ${row.request_id} failed: ${message}`);
-    await appendNotes(log, row.request_id, [`Email that the ${row.event} chair sent it back failed: ${message}`]);
+    await appendNotes(log, row.request_id, [`Email that the ${row.event} Budget Steward sent it back failed: ${message}`]);
     return { emailed: false };
   }
 }
@@ -430,15 +430,15 @@ export function chairSending(row: Pick<RequestRow, "event" | "chair_sent_to" | "
 
 /** Why a resend can't go now, or null if it can. */
 function resendProblem(row: RequestRow, sending: ChairSending): ResendError | null {
-  if (row.status !== "Awaiting chair") return new ResendError("closed", "This request isn't waiting for a chair's signature any more.");
+  if (row.status !== "Awaiting chair") return new ResendError("closed", "This request isn't waiting for a Budget Steward's signature any more.");
   if (sending.requesterIsChair) {
-    return new ResendError("requester-chair", `You're listed as a ${row.event} chair now, so this can't be sent to the chairs again. Ask the PTA at ${config.apEmail} what to do.`);
+    return new ResendError("requester-chair", `You're listed as a ${row.event} Budget Steward now, so this can't be sent to the Budget Stewards again. Ask the PTA at ${config.apEmail} what to do.`);
   }
   if (sending.to.length > 0) return null;
   if (sending.nextAt) {
-    return new ResendError("too-soon", `The chair was emailed less than ${config.chairResendHours} hours ago. You can send it again after ${formatDateTime(sending.nextAt)}.`);
+    return new ResendError("too-soon", `The Budget Steward was emailed less than ${config.chairResendHours} hours ago. You can send it again after ${formatDateTime(sending.nextAt)}.`);
   }
-  return new ResendError("no-chair", `The PTA's list doesn't name a chair for ${row.event} right now. Ask the PTA at ${config.apEmail} what to do.`);
+  return new ResendError("no-chair", `The PTA's list doesn't name a Budget Steward for ${row.event} right now. Ask the PTA at ${config.apEmail} what to do.`);
 }
 
 /**

@@ -60,9 +60,9 @@ export const CONSENT_TEXT =
   "I agree to sign this reimbursement request electronically. I certify that the expenses listed were " +
   "made on behalf of the Miraloma Elementary PTA and that the attached receipts are accurate.";
 
-/** What an event chair agrees to by signing the VP/Chairman line. */
+/** What an event chair (the Budget Steward, to the people using the portal) agrees to by signing the VP/Chairman line. */
 export const chairConsentText = (event: string) =>
-  `I agree to sign this reimbursement request electronically as chair of ${event}. ` +
+  `I agree to sign this reimbursement request electronically as the Budget Steward for ${event}. ` +
   `I confirm that, to my knowledge, the expenses listed were made for ${event}.`;
 
 /** What a check signer agrees to by signing an Authorized By line of the FO10. */

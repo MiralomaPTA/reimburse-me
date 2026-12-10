@@ -128,7 +128,7 @@ export default async function RequestPage(props: PageProps<"/requests/[id]">) {
         <Row label="Reimbursement claimed" value={money(row.reimbursement_claimed)} />
         {row.funding ? <Row label="Paid from" value={row.funding} /> : null}
         {row.event ? <Row label="Event" value={row.event} /> : null}
-        {chairLine(row) ? <Row label="Chair signature" value={chairLine(row)!} /> : null}
+        {chairLine(row) ? <Row label="Budget Steward" value={chairLine(row)!} /> : null}
         {row.signers_step === "1 of 2 signed" || row.signers_step === "Signed" ? <Row label="Check signers" value={signersWho(row)} /> : null}
       </dl>
 
@@ -188,14 +188,14 @@ function chairLine(row: RequestRow): string | null {
   switch (row.chair_step) {
     case "Signed": {
       const at = parseDate(row.chair_signed_at);
-      return [row.chair_name || row.chair_signed_by || "The chair", row.chair_signed_by && row.chair_name ? ` (${row.chair_signed_by})` : "", at ? `, ${formatDateTime(at)}` : ""].join("");
+      return [row.chair_name || row.chair_signed_by || "The Budget Steward", row.chair_signed_by && row.chair_name ? ` (${row.chair_signed_by})` : "", at ? `, ${formatDateTime(at)}` : ""].join("");
     }
     case "Skipped: requester is a chair":
-      return "Not asked: you're a chair of this event";
+      return "Not asked: you're this event's Budget Steward";
     case "Skipped: no chair listed":
-      return "Not asked: no chair was listed for this event";
+      return "Not asked: no Budget Steward was listed for this event";
     case "Sent back":
-      return "Sent back by the chair";
+      return "Sent back by the Budget Steward";
     default:
       return null;
   }
@@ -203,21 +203,21 @@ function chairLine(row: RequestRow): string | null {
 
 const RESEND_PROBLEMS: Record<ResendProblem, string> = {
   "not-found": "That request wasn't found.",
-  closed: "This request isn't waiting for a chair's signature any more.",
+  closed: "This request isn't waiting for a Budget Steward's signature any more.",
   "too-soon": `You can resend once every ${config.chairResendHours} hours.`,
-  "no-chair": `The PTA's list doesn't name a chair for this event right now. Ask the PTA at ${config.apEmail} what to do.`,
-  "requester-chair": `You're listed as a chair of this event now, so it can't be sent to the chairs again. Ask the PTA at ${config.apEmail} what to do.`,
+  "no-chair": `The PTA's list doesn't name a Budget Steward for this event right now. Ask the PTA at ${config.apEmail} what to do.`,
+  "requester-chair": `You're listed as this event's Budget Steward now, so it can't be sent to the Budget Steward again. Ask the PTA at ${config.apEmail} what to do.`,
   busy: "It was already being sent. Reload this page in a minute to see when it went.",
   failed: "The email didn't go through. Please try again in a few minutes.",
 };
 
-/** Who the request is waiting for, and the requester's "Resend to the chair". */
+/** Who the request is waiting for, and the requester's "Resend to the Budget Steward". */
 function AwaitingChair({ row, sending, resent, problem }: { row: RequestRow; sending: ChairSending; resent: boolean; problem: string | null }) {
   const sentAt = parseDate(row.chair_sent_at);
   const { reached, unreached, to, nextAt } = sending;
   return (
     <div className="space-y-3 rounded-md border border-violet-300 bg-violet-50 p-4 text-sm text-violet-950">
-      <div className="font-medium">Waiting for the {row.event} chair to sign</div>
+      <div className="font-medium">Waiting for the {row.event} Budget Steward to sign</div>
       {reached.length > 0 ? (
         <p>
           Sent to {reached.join(", ")}
@@ -225,18 +225,18 @@ function AwaitingChair({ row, sending, resent, problem }: { row: RequestRow; sen
           {config.sendPacketsTo === "ap" ? "it goes to the PTA by itself." : "you'll get the co-signed PDF by email to forward to the PTA."}
         </p>
       ) : (
-        <p>The email to the chair{unreached.length > 0 ? ` (${unreached.join(", ")})` : ""} didn&apos;t go through.</p>
+        <p>The email to the Budget Steward{unreached.length > 0 ? ` (${unreached.join(", ")})` : ""} didn&apos;t go through.</p>
       )}
       {reached.length > 0 && unreached.length > 0 && <p>It hasn&apos;t reached {unreached.join(", ")} yet.</p>}
-      {resent && <p className="font-medium">Sent again. The chair has a fresh link.</p>}
+      {resent && <p className="font-medium">Sent again. The Budget Steward has a fresh link.</p>}
       {problem && <p className="font-medium text-amber-900">{problem}</p>}
       {sending.requesterIsChair ? (
         <p className="text-violet-900">{RESEND_PROBLEMS["requester-chair"]}</p>
       ) : to.length > 0 ? (
         <>
-          {nextAt && <p className="text-violet-900">Resend goes to {to.join(", ")} now, and to every chair after {formatDateTime(nextAt)}.</p>}
+          {nextAt && <p className="text-violet-900">Resend goes to {to.join(", ")} now, and to every Budget Steward for the event after {formatDateTime(nextAt)}.</p>}
           <PostButton action={`/api/requests/${encodeURIComponent(row.request_id)}/resend-chair`} busyLabel="Sending…">
-            Resend to the chair
+            Resend to the Budget Steward
           </PostButton>
         </>
       ) : nextAt ? (

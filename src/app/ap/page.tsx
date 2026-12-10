@@ -9,6 +9,7 @@ import { versionOf } from "@/server/requests/rows";
 import { formatDateShort, parseDate } from "@/lib/dates";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { StatusBadge } from "@/components/StatusBadge";
+import { statusLabel } from "@/lib/status-label";
 
 /**
  * The AP dashboard (Phase 2a): every request with its age, oldest first,
@@ -48,7 +49,7 @@ export default async function ApPage(props: PageProps<"/ap">) {
             <option value="">With AP</option>
             {STATUSES.map((status) => (
               <option key={status} value={status}>
-                {status}
+                {statusLabel(status)}
               </option>
             ))}
             <option value={AWAITING_SIGNATURE}>Awaiting signature (paper checks written)</option>
