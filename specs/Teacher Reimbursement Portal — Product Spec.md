@@ -236,7 +236,7 @@ Success measures: share of requests submitted online, requests returned for miss
 | Stipend year | PTA fiscal year (July to June), by request ID |
 | Line items | One line item per receipt |
 | Partial receipts | Allowed; the claimed amount may be less than the receipt total |
-| Phone number | Required |
+| Phone number | Required from the requester. A vendor's, on an invoice, is optional |
 | Remembered details | Name, position, phone, check delivery and address prefill from the requester's last request (after an invoice, only the name and position); no separate profile store |
 | Receipt age | No cutoff |
 | Storage / backup | Google Workspace folder |

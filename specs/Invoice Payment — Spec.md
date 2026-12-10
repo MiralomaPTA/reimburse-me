@@ -117,7 +117,7 @@ The rules are the ones listed in the *Mailed Check — Spec*, under *What CAPTA 
 | Vendor name | Bay Bus Co. | Required. Up to 60 characters: letters, numbers, spaces and `. , # - / ' & ( )` |
 | Street address | 500 Market St Ste 200 | Required. The mailed check's rules: one line, up to 40 characters |
 | City, state and ZIP | San Francisco, CA 94105 | Required. The mailed check's rules, ending in a ZIP |
-| Vendor phone | (415) 555-0142 | Required |
+| Vendor phone | (415) 555-0142 | Optional. At least 7 digits when given |
 | Vendor email | billing@example.com | Optional |
 | Invoice number | 1042 | Optional. Up to 20 characters: letters, numbers, spaces and `- / # .` |
 | Due date | Dec 18, 2026 | Optional |
@@ -152,7 +152,7 @@ The app fills in its copy of the PTA's form the same way as for any request. For
 | Name of Payee | The vendor's name |
 | PTA Position | "Vendor" |
 | Address, City/Zip | The vendor's street address, and its city, state and ZIP. Shrunk to fit the boxes, as the form's other fields are |
-| Telephone, Email | The vendor's phone and email |
+| Telephone, Email | The vendor's phone and email, each blank when the requester gave none |
 | The note in the margin | "Payment: invoice, by bill pay or ACH, with an FO10", in place of the check delivery note |
 | List Expenditures | One row: "Invoice 1042 from Bay Bus Co.", $850.00 |
 | The totals | The amount to pay, as the total expense, the total claimed and the reimbursement claimed. No donation |
@@ -169,7 +169,7 @@ The FO10 works exactly as for a mailed check. The app fills it in fresh from the
 | --- | --- |
 | Vendor Name | The vendor's name |
 | Address, City/State/Zip | The vendor's address |
-| Telephone, Email | The vendor's phone and email (the Email line is blank when the requester gave none) |
+| Telephone, Email | The vendor's phone and email, each blank when the requester gave none |
 | Reason for Payment | The request ID, the invoice number and what it's for: "FY27-043, invoice 1042: 2nd grade field trip bus". Without an invoice number: "FY27-043: 2nd grade field trip bus" |
 | Payment Amount | The amount to pay: "$850.00" |
 | Requested By | The requester's name and position: "Harvey Milk, Teacher - 2nd - Room 106". Printed, not signed, as on a mailed check's FO10. The requester's signature is on the PTA's form |
@@ -272,7 +272,7 @@ A returned invoice's **Fix and re-sign** opens the form with the vendor chosen, 
 | --- | --- |
 | `payee_name` | The vendor's name, as on the form. Phase 3's QuickBooks file takes the supplier from it |
 | `pta_position` | The requester's position. The form prints "Vendor" |
-| `phone` | The vendor's phone |
+| `phone` | The vendor's phone, if given |
 | `address`, `city_zip` | The vendor's address, for display. The request's JSON is what the forms and AP use |
 | `check_delivery` | Blank |
 | `purpose`, `event`, `funding` | As on a reimbursement |
@@ -388,6 +388,7 @@ Each has a default. The build follows it unless it is changed here.
 - Step 1 is built (Dec 9, PR #11). The build settled what this spec left open:
   - The check signers' guide always describes invoices, as it does mailed checks. The AP guide describes them whenever `CHECK_SIGNERS` and `BILL_PAY_ACCOUNTS` are set, since AP pays the pilot's too, and the Budget Stewards' guide does unless `INVOICE_PAYMENTS` is `off`.
   - The form's draft keeps the answers for both payees, so switching between *Me* and a vendor loses nothing.
+- The vendor's phone is optional, like its email (decided Dec 9, after step 1 was built). When there is none, both forms' Telephone lines are blank, and the emails and pages leave it out.
 
 ## Changes since v0.1
 

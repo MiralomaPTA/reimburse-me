@@ -109,7 +109,7 @@ export default async function SignerPage(props: PageProps<"/signers/[id]">) {
               <Row label="Pay to" value={request.vendorName} />
               <Row label="Amount" value={formatMoney(t.reimbursementCents)} />
               <Row label="Vendor's address" value={formatAddress(request)} />
-              <Row label="Vendor phone" value={request.phone} />
+              {request.phone && <Row label="Vendor phone" value={request.phone} />}
               {request.vendorEmail && <Row label="Vendor email" value={request.vendorEmail} />}
               <Row label="Invoice number" value={request.invoiceNumber || "None given"} />
               {request.dueDate && <Row label="Due" value={dueLabel(request.dueDate)} />}

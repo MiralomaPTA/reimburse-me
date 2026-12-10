@@ -77,16 +77,24 @@ describe("the invoice request", () => {
     expect(paymentLabel(parsed)).toBe("Payment: invoice, by bill pay or ACH, with an FO10");
   });
 
-  it("needs the vendor's name, address and phone, and exactly one line", () => {
+  it("needs the vendor's name and address, and exactly one line", () => {
     const issues = (input: object) => requestInputSchema.safeParse({ ...invoice(), ...input }).error?.issues.map((i) => i.message) ?? [];
     expect(issues({})).toEqual([]);
     expect(issues({ vendorName: "" }).join(" ")).toContain("vendor's name");
     expect(issues({ address: "" }).length).toBeGreaterThan(0);
     expect(issues({ cityStateZip: "San Francisco, CA" }).join(" ")).toContain("ZIP");
-    expect(issues({ phone: "" }).length).toBeGreaterThan(0);
     expect(issues({ items: [...invoice().items, ...invoice("invoice-file-2").items] }).length).toBeGreaterThan(0);
-    // The vendor's email, the invoice number and the due date are optional.
-    expect(issues({ vendorEmail: "", invoiceNumber: "", dueDate: "" })).toEqual([]);
+    // The vendor's phone and email, the invoice number and the due date are optional.
+    expect(issues({ phone: "", vendorEmail: "", invoiceNumber: "", dueDate: "" })).toEqual([]);
+  });
+
+  it("takes a vendor without a phone, but not half of one, and still needs a requester's", () => {
+    const parse = (input: object) => requestInputSchema.safeParse({ ...invoice(), ...input });
+    expect(parse({ phone: "   " }).data?.phone).toBe("");
+    for (const phone of ["555-014", "n/a"]) expect(parse({ phone }).error?.issues.map((i) => i.message)).toEqual([expect.stringContaining("or leave it blank")]);
+    const own = { ...invoice(), ...NOT_INVOICE, checkDelivery: "mailbox" };
+    expect(requestInputSchema.safeParse(own).success).toBe(true);
+    expect(requestInputSchema.safeParse({ ...own, phone: "" }).error?.issues.map((i) => i.path.join("."))).toEqual(["phone"]);
   });
 
   it("refuses too-long or unprintable vendor details rather than shrinking them", () => {
@@ -255,6 +263,7 @@ describe("paying an invoice", () => {
     expect(toCoit.subject).toBe(`Please authorize: invoice from Bay Bus Co., $850.00 (${result.requestId})`);
     expect(toCoit.text).toContain("1. Invoice 1042 from Bay Bus Co. - $850.00");
     expect(toCoit.text).toContain(VENDOR.requesterNote);
+    expect(toCoit.text).toContain(`Vendor phone: ${VENDOR.phone}`);
     expect(toCoit.text).toContain("The PTA hasn't paid Bay Bus Co. through the portal before.");
     expect(mailer.to(NORTON)).toHaveLength(1);
     expect(mailer.to(ALIOTO)).toHaveLength(1);
@@ -313,6 +322,21 @@ describe("paying an invoice", () => {
     expect(details.reason).toContain(row.request_id);
     expect(details.requestedBy).toContain("Pat Teacher");
   }, 30_000);
+
+  it("goes all the way to AP without the vendor's phone, leaving it out of the emails and the FO10", async () => {
+    const { submit, sign, mailer, log, files } = await setup();
+    await submit(invoice("invoice-file-1", { phone: "" }));
+    expect(log.rows[0].phone).toBe("");
+    const stored = JSON.parse(new TextDecoder().decode(files.files.get(log.rows[0].request_file_id)!.bytes)) as StoredRequest;
+    expect(fo10Details(log.rows[0], stored, { budgetAccount: "Field trips", paymentAccount: ACCOUNTS[0] }).phone).toBe("");
+    await sign(linkIn(mailer.to(COIT)[0]), "Lillie Coit");
+    await sign(linkIn(mailer.to(NORTON).at(-1)!), "Emperor Norton", 2);
+    expect(log.rows[0]).toMatchObject({ status: "Submitted", signers_step: "Signed" });
+    for (const mail of [mailer.to(COIT)[0], mailer.to(config.apEmail)[0]]) {
+      expect(mail.text).toContain("Vendor address: ");
+      expect(mail.text).not.toContain("Vendor phone");
+    }
+  }, 60_000);
 
   it("won't let a fix change who the PTA is paying", async () => {
     const { submit, log, adapters } = await setup();

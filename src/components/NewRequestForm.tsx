@@ -1414,7 +1414,7 @@ function VendorDetails({ form, update }: { form: FormState; update: <K extends k
         </div>
         <div>
           <label htmlFor="vendorPhone" className="label">
-            Vendor phone
+            Vendor phone <span className="font-normal text-neutral-500">(optional)</span>
           </label>
           <input
             id="vendorPhone"

@@ -31,7 +31,7 @@ function invoiceLines(request: RequestInput, note = true): string[] {
   return [
     `Vendor: ${request.vendorName}`,
     `Vendor address: ${formatAddress(request)}`,
-    `Vendor phone: ${request.phone}`,
+    ...(request.phone ? [`Vendor phone: ${request.phone}`] : []),
     ...(request.vendorEmail ? [`Vendor email: ${request.vendorEmail}`] : []),
     `Invoice number: ${request.invoiceNumber || "none given"}`,
     ...(due ? [`Due: ${due}`] : []),

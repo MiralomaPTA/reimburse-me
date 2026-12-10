@@ -55,6 +55,7 @@ export interface Fo10Details {
   payeeName: string;
   address: string;
   cityStateZip: string;
+  /** Blank on an invoice whose requester gave no phone for the vendor. */
   phone: string;
   /** The requester's sign-in address, or on an invoice the vendor's email (blank when none was given). */
   email: string;

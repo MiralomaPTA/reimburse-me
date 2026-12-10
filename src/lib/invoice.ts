@@ -33,7 +33,7 @@ export interface VendorFields {
   vendorName: string;
   address: string;
   cityStateZip: string;
-  /** The vendor's phone; the request's `phone`. */
+  /** The vendor's phone, or blank; the request's `phone`. */
   phone: string;
   vendorEmail: string;
   invoiceNumber: string;
@@ -56,7 +56,8 @@ export function vendorProblems(fields: VendorFields): VendorProblems {
   if (address.address) problems.address = address.address.replace("the check should go to", "on the invoice");
   if (address.cityStateZip) problems.cityStateZip = address.cityStateZip;
 
-  if (oneLine(fields.phone).replace(/\D/g, "").length < 7) problems.phone = "Enter the vendor's phone number.";
+  const phone = oneLine(fields.phone);
+  if (phone && phone.replace(/\D/g, "").length < 7) problems.phone = "Enter the vendor's phone number, like (415) 555-0142, or leave it blank.";
   const email = oneLine(fields.vendorEmail);
   if (email && (email.length > 120 || !EMAIL.test(email))) problems.vendorEmail = "Enter the vendor's email, like billing@example.com, or leave it blank.";
 

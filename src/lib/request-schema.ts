@@ -37,7 +37,7 @@ export const requestInputSchema = z
     /** The requester's name and position, on an invoice too. On a reimbursement the requester is the payee. */
     payeeName: z.string().trim().min(1, "Enter your name").max(80),
     ptaPosition: z.string().trim().min(1, "Enter your PTA position").max(80),
-    /** The payee's phone, as both forms print it: the requester's, or on an invoice the vendor's. */
+    /** The payee's phone, as both forms print it: the requester's, or on an invoice the vendor's (blank when none was given). */
     phone: z.string().trim().max(30),
     /** "mail": the PTA's bank mails the check, once two check signers sign its FO10. Only for accounts mailing is switched on for. Blank on an invoice. */
     checkDelivery: z.enum(["pickup", "mailbox", "mail", ""]),
