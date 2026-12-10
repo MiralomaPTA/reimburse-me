@@ -43,17 +43,19 @@ function packetRecipient(): PacketRecipient {
 }
 
 export type MailedChecks = "off" | "pilot" | "everyone";
+/** The same three settings, for invoices. */
+export type InvoicePayments = MailedChecks;
 
 /**
- * Who is offered "Mail it to me". "pilot" (the default): only accounts whose
- * Users row says `mailed_checks` = yes. "everyone": every account not set to
- * no. "off": nobody, whatever the rows say. A typo must not quietly offer
- * mailing to everyone, or to no one.
+ * A pilot switch's setting, read from `name`. "pilot" (the default): only
+ * accounts whose Users row says yes in its column. "everyone": every account
+ * not set to no. "off": nobody, whatever the rows say. A typo must not quietly
+ * offer it to everyone, or to no one.
  */
-function mailedChecks(): MailedChecks {
-  const value = (env.MAILED_CHECKS ?? "").trim().toLowerCase() || "pilot";
+function pilotSetting(name: "MAILED_CHECKS" | "INVOICE_PAYMENTS"): MailedChecks {
+  const value = (env[name] ?? "").trim().toLowerCase() || "pilot";
   if (value === "off" || value === "pilot" || value === "everyone") return value;
-  throw new Error(`MAILED_CHECKS must be "off", "pilot" or "everyone", not "${env.MAILED_CHECKS}"`);
+  throw new Error(`${name} must be "off", "pilot" or "everyone", not "${env[name]}"`);
 }
 
 const list = (value: string | undefined) =>
@@ -127,7 +129,9 @@ export const config = {
   /** The PTA accounts bill pay can draw from (BILL_PAY_ACCOUNTS); the first is the default. */
   billPayAccounts: parseBillPayAccounts(env.BILL_PAY_ACCOUNTS),
   /** Who is offered "Mail it to me" (MAILED_CHECKS): "off", "pilot" or "everyone". */
-  mailedChecks: mailedChecks(),
+  mailedChecks: pilotSetting("MAILED_CHECKS"),
+  /** Who is offered "A vendor, for an invoice" (INVOICE_PAYMENTS): "off", "pilot" or "everyone", by the Users tab's `invoice_payments` column. */
+  invoicePayments: pilotSetting("INVOICE_PAYMENTS"),
   /** How long the link in a check signer's email works, for that signer, request and version. */
   signerLinkDays: 14,
   /** The requester's "Resend to the check signers" works once in this many hours. */

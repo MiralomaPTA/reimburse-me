@@ -52,24 +52,35 @@ export function subscribeToDraft(callback: () => void) {
   };
 }
 
+interface SavedLine {
+  description?: string;
+  amount?: string;
+  receipts?: { status?: string; fileId?: string }[];
+}
+
 interface SavedWork {
   purpose?: string;
   donation?: string;
-  items?: { description?: string; amount?: string; receipts?: { status?: string; fileId?: string }[] }[];
+  items?: SavedLine[];
+  /** An invoice's vendor and its one line, kept while "Me" is chosen too. */
+  vendorName?: string;
+  invoiceNumber?: string;
+  invoice?: SavedLine;
 }
 
 /**
  * True when a saved draft holds part of a request. The form saves as soon as it
  * opens, with the "about you" fields already filled from the last request, so
- * only the request itself counts: a purpose, a donation, or a line with a
- * description, an amount or a finished receipt.
+ * only the request itself counts: a purpose, a donation, a line with a
+ * description, an amount or a finished receipt, or an invoice's vendor, number,
+ * amount or file.
  */
 export function draftHasWork(raw: string | null): boolean {
   if (!raw) return false;
   try {
     const draft = JSON.parse(raw) as SavedWork;
-    if (draft.purpose?.trim() || draft.donation?.trim()) return true;
-    return (draft.items ?? []).some(
+    if (draft.purpose?.trim() || draft.donation?.trim() || draft.vendorName?.trim() || draft.invoiceNumber?.trim()) return true;
+    return [...(draft.items ?? []), ...(draft.invoice ? [draft.invoice] : [])].some(
       (item) => item.description?.trim() || item.amount?.trim() || item.receipts?.some((r) => r.status === "done" && r.fileId),
     );
   } catch {

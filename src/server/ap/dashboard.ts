@@ -125,7 +125,9 @@ export function matches(row: RequestRow, filters: DashboardFilters): boolean {
   if (filters.fy && !row.request_id.toUpperCase().startsWith(`${filters.fy}-`)) return false;
   if (filters.q) {
     const q = filters.q.toLowerCase();
-    if (![row.payee_name, row.requester_email, row.purpose, row.request_id].some((cell) => String(cell ?? "").toLowerCase().includes(q))) return false;
+    // An invoice's vendor is its payee_name, and its requester's name and the invoice number have their own cells.
+    const cells = [row.payee_name, row.requester_name, row.invoice_number, row.requester_email, row.purpose, row.request_id];
+    if (!cells.some((cell) => String(cell ?? "").toLowerCase().includes(q))) return false;
   }
   return true;
 }

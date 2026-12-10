@@ -9,6 +9,8 @@ import { versionOf } from "@/server/requests/rows";
 import { formatDateShort, parseDate } from "@/lib/dates";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { StatusBadge } from "@/components/StatusBadge";
+import { invoiceTitle, isInvoiceRow, requesterNameOf } from "@/lib/invoice";
+import { dueLabel } from "@/server/email/templates";
 import { statusLabel } from "@/lib/status-label";
 
 /**
@@ -119,7 +121,7 @@ export default async function ApPage(props: PageProps<"/ap">) {
                   <div className="mt-0.5 text-sm text-neutral-500">
                     {[
                       row.request_id,
-                      row.payee_name || row.requester_email,
+                      requesterNameOf(row) || row.requester_email,
                       submitted ? `signed ${formatDateShort(submitted)}` : "",
                       row.event,
                       row.budget_category || "No category",
@@ -149,8 +151,16 @@ export default async function ApPage(props: PageProps<"/ap">) {
   );
 }
 
-/** "Mail to 123 Main St, San Francisco, CA 94127" when the address could be read as signed; "Mail" otherwise, and for a Paid one. */
+/**
+ * "Mail to 123 Main St, San Francisco, CA 94127" when the address could be read as signed; "Mail" otherwise, and for a Paid one.
+ * An invoice: "Invoice: Bay Bus Co., due Dec 18, 2026", from what was signed when it could be read.
+ */
 function mailLabel(row: RequestRow, mail: MailedCheck | undefined): string {
+  if (isInvoiceRow(row)) {
+    const vendor = mail?.kind === "signed" && mail.invoice ? mail.invoice.vendorName : row.payee_name;
+    const due = row.status !== "Paid" ? dueLabel(row.due_date) : "";
+    return `${invoiceTitle(vendor)}${due ? `, due ${due}` : ""}`;
+  }
   if (mail?.kind === "signed") return `Mail to ${mail.address}`;
   if (mail?.kind === "before-bill-pay") return `Mail to ${mail.address}, from before bill pay`;
   return row.check_delivery === "mail" ? "Mail" : "";

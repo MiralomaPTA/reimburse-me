@@ -43,3 +43,23 @@ export const mailingOffered = (user: Pick<UserRecord, "email" | "mailed_checks">
 export class MailingError extends Error {}
 
 export const MAILING_REFUSED = "Mailing the check isn't available for your account right now. Choose the staff mailbox or pickup instead.";
+
+/**
+ * Who is offered "A vendor, for an invoice": the same rules as mailing, by the
+ * Users tab's `invoice_payments` column and INVOICE_PAYMENTS. An invoice goes
+ * to the check signers as a mailed check does, so it needs them too.
+ */
+export function invoiceRefusal(user: Pick<UserRecord, "email" | "invoice_payments"> | null): MailingRefusal | null {
+  if (config.checkSigners.length === 0 || config.billPayAccounts.length === 0) return "not-set-up";
+  if (config.invoicePayments === "off") return "off";
+  if (!user) return "not-switched-on";
+  const cell = String(user.invoice_payments ?? "").trim().toLowerCase();
+  const switchedOn = cell === "yes" || (cell !== "no" && config.invoicePayments === "everyone");
+  if (!switchedOn) return "not-switched-on";
+  if (signersFor(user.email).length < 2) return "too-few-signers";
+  return null;
+}
+
+export const invoicesOffered = (user: Pick<UserRecord, "email" | "invoice_payments"> | null) => invoiceRefusal(user) === null;
+
+export const INVOICES_REFUSED = "Paying an invoice through the portal isn't available for your account right now. Choose \"Me, for something I bought\" if you paid it yourself.";

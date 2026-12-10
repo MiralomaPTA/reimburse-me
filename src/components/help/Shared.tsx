@@ -21,8 +21,44 @@ export const linkMinutes = config.magicLinkMinutes;
  */
 export const mailingInGuides = () => config.mailedChecks === "everyone" && config.checkSigners.length >= 2 && config.billPayAccounts.length > 0;
 
-/** The statuses *My requests* can show, with "Awaiting signers" once the guides describe mailing. */
-export const statusList = () => `${statusLabel("Awaiting chair")}, ${mailingInGuides() ? "Awaiting signers, " : ""}Submitted, Approved, Check written, Returned or Paid`;
+/**
+ * Whether invoices can reach the check signers, the Budget Stewards and AP:
+ * switched on for anyone, the pilot included, with the signer settings that
+ * can take one to the end. Their guides say what an invoice looks like then.
+ */
+export const invoicesInUse = () => config.invoicePayments !== "off" && config.checkSigners.length >= 2 && config.billPayAccounts.length > 0;
+
+/** Whether the requesters' guides describe paying an invoice: only once it's offered to everyone, as for mailing. */
+export const invoicesInGuides = () => config.invoicePayments === "everyone" && invoicesInUse();
+
+/** The statuses *My requests* can show, with "Awaiting signers" once the guides describe mailing or invoices. */
+export const statusList = () =>
+  `${statusLabel("Awaiting chair")}, ${mailingInGuides() || invoicesInGuides() ? "Awaiting signers, " : ""}Submitted, Approved, Check written, Returned or Paid`;
+
+/** Paying a vendor's invoice through the portal, for the requesters' guides; nothing while they leave invoices out. */
+export function InvoiceSection() {
+  if (!invoicesInGuides()) return null;
+  return (
+    <Section title="Paying a vendor's invoice">
+      <p>
+        When a vendor bills the PTA, like a bus company for a field trip, the PTA can pay it directly. Tap <strong>Pay an invoice</strong> on{" "}
+        <strong>My requests</strong>, or choose <strong>A vendor, for an invoice</strong> at the top of the form. If you&apos;ve already paid it yourself,
+        choose <strong>Me</strong> instead and you&apos;ll be paid back as usual.
+      </p>
+      <p>
+        Give the vendor&apos;s name, address and phone as the invoice has them, its number and due date if it has them, and the amount to pay: usually the
+        invoice&apos;s total, or less for a deposit. Add a photo or PDF of the invoice, and the quote or contract if there is one. Don&apos;t upload a W-9: it
+        can hold a Social Security number, so the PTA collects W-9s separately. A note for the PTA, like &quot;Vendor asked to be paid by ACH&quot;, goes to
+        the check signers and the accounts payable team, not on the form.
+      </p>
+      <p>
+        After you sign, it goes to the event&apos;s Budget Steward if it&apos;s for an event, then to two of the PTA&apos;s check signers to approve the
+        payment, then to the accounts payable team by itself. The PTA pays the vendor by bill pay or ACH, and you get an email once it has.{" "}
+        <strong>My requests</strong> shows it as &quot;Invoice:&quot; and the vendor&apos;s name.
+      </p>
+    </Section>
+  );
+}
 
 /** What a mailed check does before it reaches the PTA; nothing while the guides leave mailing out. */
 function MailStep() {

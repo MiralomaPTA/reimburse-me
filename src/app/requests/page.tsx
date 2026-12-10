@@ -2,8 +2,10 @@ import Link from "next/link";
 import { getAdapters } from "@/server/adapters";
 import { requireApprovedSession } from "@/server/auth/session";
 import { isAp } from "@/server/auth/roles";
+import { invoicesOffered } from "@/server/requests/mailing";
 import { currentFunding } from "@/server/requests/stipends";
 import { formatDateTime } from "@/lib/dates";
+import { invoiceTitle, isInvoiceRow } from "@/lib/invoice";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { StipendSummary } from "@/components/StipendSummary";
 import { NewRequestLink } from "@/components/NewRequestLink";
@@ -14,12 +16,20 @@ export default async function RequestsPage() {
   const { log } = await getAdapters();
   const [rows, funding] = await Promise.all([log.listByEmail(session.email), currentFunding(session.user)]);
   rows.sort((a, b) => b.submitted_at.localeCompare(a.submitted_at));
+  const invoices = invoicesOffered(session.user);
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between gap-4">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold">My requests</h1>
-        <NewRequestLink email={session.email} label="New request" draftLabel="Continue where I left off" className="btn-primary text-center" />
+        <div className="flex flex-wrap gap-2">
+          {invoices && (
+            <Link href="/requests/new?pay=invoice" className="btn-secondary text-center">
+              Pay an invoice
+            </Link>
+          )}
+          <NewRequestLink email={session.email} label="New request" draftLabel="Continue where I left off" className="btn-primary text-center" />
+        </div>
       </div>
       {funding.stipends.length > 0 && (
         <div className="mb-6">
@@ -37,7 +47,10 @@ export default async function RequestsPage() {
             <li key={row.request_id}>
               <Link href={`/requests/${row.request_id}`} className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-neutral-50">
                 <div className="min-w-0">
-                  <div className="truncate font-medium">{row.purpose}</div>
+                  <div className="truncate font-medium">
+                    {isInvoiceRow(row) ? `${invoiceTitle(row.payee_name)} · ` : ""}
+                    {row.purpose}
+                  </div>
                   <div className="text-sm text-neutral-500">
                     {row.request_id} · {formatDateTime(new Date(row.submitted_at))}
                     {row.funding ? ` · ${row.funding}` : ""}

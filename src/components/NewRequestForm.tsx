@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { LEGACY_DRAFT_KEY, readDraft, removeDraft, writeDraft } from "@/lib/draft";
 import { afterSigning, chairRouting, findEvent, guessEvents, type FormEvent } from "@/lib/events";
-import { addressProblems, formatAddress } from "@/lib/mailing";
+import { ADDRESS_MAX, addressProblems, formatAddress } from "@/lib/mailing";
+import { INVOICE_NUMBER_MAX, invoiceLine, REQUESTER_NOTE_MAX, sameInvoice, VENDOR_NAME_MAX, vendorProblems, type InvoiceRowCells } from "@/lib/invoice";
 import { formatMoney, moneyPlain, parseMoney } from "@/lib/money";
 import { DEFAULT_POSITION, GRADE_LABELS, otherPosition, parseTeacherPosition, teacherPosition } from "@/lib/pta-position";
 import { DESCRIPTION_MAX, fundingSplit, type FundingShare, type RequestInput } from "@/lib/request-schema";
@@ -51,14 +52,49 @@ interface FormState {
   event: string | null;
   items: ItemState[];
   donation: string;
+  /**
+   * Who the PTA pays: "me", a reimbursement, or "vendor", an invoice. Only
+   * asked of accounts invoices are switched on for. Each answer keeps what was
+   * typed for it while the other is picked: the vendor's fields and the
+   * invoice's one line here, the receipts and check delivery above.
+   */
+  payee: "me" | "vendor";
+  vendorName: string;
+  vendorAddress: string;
+  vendorCityStateZip: string;
+  vendorPhone: string;
+  vendorEmail: string;
+  invoiceNumber: string;
+  /** YYYY-MM-DD, or blank. */
+  dueDate: string;
+  /** For the check signers and AP; on neither form. */
+  note: string;
+  /** The invoice's one line: its amount, the invoice's files and the stipend it's paid from. Its description is filled in. */
+  invoice: ItemState;
 }
+
+/** The fields only an invoice has, blank. */
+const noInvoice = () => ({
+  payee: "me" as const,
+  vendorName: "",
+  vendorAddress: "",
+  vendorCityStateZip: "",
+  vendorPhone: "",
+  vendorEmail: "",
+  invoiceNumber: "",
+  dueDate: "",
+  note: "",
+  invoice: newItem(),
+});
 
 /**
  * Drafts saved before the stipend was chosen per line kept one choice for the whole request,
  * drafts from before pickup replaced mailing may still say "mail", and drafts from before
  * teachers were asked for grade and room have neither.
  */
-type SavedForm = Omit<FormState, "checkDelivery" | "grade" | "room" | "event" | "address" | "cityStateZip"> & {
+type SavedForm = Omit<FormState, "checkDelivery" | "grade" | "room" | "event" | "address" | "cityStateZip" | keyof ReturnType<typeof noInvoice>> &
+  Partial<Omit<ReturnType<typeof noInvoice>, "payee">> & {
+  payee?: string;
   checkDelivery?: string;
   address?: string;
   cityStateZip?: string;
@@ -69,7 +105,10 @@ type SavedForm = Omit<FormState, "checkDelivery" | "grade" | "room" | "event" | 
   items: (Omit<ItemState, "funding"> & { funding?: string })[];
 };
 
+const INVOICES_GONE = "Paying an invoice through the portal isn't available for your account right now.";
+const CHOOSE_ME = 'Choose "Me, for something I bought" if you paid it yourself.';
 const CONSENT_LABEL = "I agree to sign this reimbursement request electronically and certify the expenses and receipts are accurate.";
+const INVOICE_CONSENT_LABEL = "I agree to sign this request for payment electronically and certify the invoice is for the PTA, hasn't been paid, and matches the vendor's details I entered.";
 
 const newKey = () => Math.random().toString(36).slice(2, 10);
 /** A new line takes the stipend of the line before it, so a request from one stipend is chosen once. */
@@ -79,7 +118,7 @@ const newItem = (funding = ""): ItemState => ({ key: newKey(), description: "", 
  * back out of the position line they built last time, or start from their Users
  * row; a position that was only the default is left blank again.
  */
-const emptyForm = (profile: Profile | null, requester: Requester): FormState => {
+const emptyForm = (profile: Profile | null, requester: Requester, payee: FormState["payee"] = "me"): FormState => {
   const last = profile && requester.teacher ? parseTeacherPosition(profile.ptaPosition) : null;
   const position = profile?.ptaPosition ?? "";
   return {
@@ -95,6 +134,8 @@ const emptyForm = (profile: Profile | null, requester: Requester): FormState => 
     event: null,
     items: [newItem()],
     donation: "",
+    ...noInvoice(),
+    payee,
   };
 };
 
@@ -118,25 +159,54 @@ export interface FixInfo {
  */
 function formFromRequest(request: RequestInput, requester: Requester): FormState {
   const teacher = requester.teacher ? parseTeacherPosition(request.ptaPosition) : null;
+  const lines = request.items.map((item) => ({
+    key: newKey(),
+    description: item.description,
+    amount: moneyPlain(item.amountCents),
+    receipts: item.receipts.map((r) => ({ key: newKey(), fileId: r.fileId, name: r.name, mimeType: r.mimeType, size: 0, status: "done" as const, progress: 1 })),
+    funding: item.funding,
+  }));
+  if (request.kind === "invoice") {
+    // The vendor's phone and address are the request's; the requester's own aren't on it.
+    return {
+      payeeName: request.payeeName,
+      ptaPosition: requester.teacher || request.ptaPosition === DEFAULT_POSITION ? "" : request.ptaPosition,
+      grade: teacher?.grade ?? requester.grade,
+      room: teacher?.room ?? "",
+      phone: "",
+      checkDelivery: "mailbox",
+      address: "",
+      cityStateZip: "",
+      purpose: request.purpose,
+      event: request.event,
+      items: [newItem()],
+      donation: "",
+      payee: "vendor",
+      vendorName: request.vendorName,
+      vendorAddress: request.address,
+      vendorCityStateZip: request.cityStateZip,
+      vendorPhone: request.phone,
+      vendorEmail: request.vendorEmail,
+      invoiceNumber: request.invoiceNumber,
+      dueDate: request.dueDate,
+      note: request.requesterNote,
+      invoice: lines[0] ?? newItem(),
+    };
+  }
   return {
     payeeName: request.payeeName,
     ptaPosition: requester.teacher || request.ptaPosition === DEFAULT_POSITION ? "" : request.ptaPosition,
     grade: teacher?.grade ?? requester.grade,
     room: teacher?.room ?? "",
     phone: request.phone,
-    checkDelivery: request.checkDelivery,
+    checkDelivery: request.checkDelivery || "mailbox",
     address: request.address,
     cityStateZip: request.cityStateZip,
     purpose: request.purpose,
     event: request.event,
-    items: request.items.map((item) => ({
-      key: newKey(),
-      description: item.description,
-      amount: moneyPlain(item.amountCents),
-      receipts: item.receipts.map((r) => ({ key: newKey(), fileId: r.fileId, name: r.name, mimeType: r.mimeType, size: 0, status: "done" as const, progress: 1 })),
-      funding: item.funding,
-    })),
+    items: lines,
     donation: request.donationCents > 0 ? moneyPlain(request.donationCents) : "",
+    ...noInvoice(),
   };
 }
 
@@ -151,13 +221,19 @@ function loadDraft(email: string, requester: Requester, scope = ""): FormState |
     if (!raw) return null;
     const { funding: legacyFunding, ...draft } = JSON.parse(raw) as SavedForm;
     // Only finished uploads survive a reload; anything mid-flight is dropped.
-    const items: ItemState[] = draft.items.map((item) => ({
+    const finished = (item: Omit<ItemState, "funding"> & { funding?: string }): ItemState => ({
       ...item,
       receipts: item.receipts.filter((r) => r.status === "done" && r.fileId),
       funding: item.funding ?? legacyFunding ?? "",
-    }));
+    });
+    const items: ItemState[] = draft.items.map(finished);
+    // Drafts from before invoices have none of an invoice's fields.
+    const blank = noInvoice();
     return {
+      ...blank,
       ...draft,
+      payee: draft.payee === "vendor" ? "vendor" : "me",
+      invoice: draft.invoice ? finished(draft.invoice) : blank.invoice,
       grade: draft.grade ?? requester.grade,
       room: draft.room ?? "",
       event: draft.event ?? null,
@@ -171,6 +247,10 @@ function loadDraft(email: string, requester: Requester, scope = ""): FormState |
     return null;
   }
 }
+
+/** `form` with `change` made to the line `key`: one of the receipts' lines, or the invoice's. */
+const changeLine = (form: FormState, key: string, change: (item: ItemState) => ItemState): FormState =>
+  form.invoice.key === key ? { ...form, invoice: change(form.invoice) } : { ...form, items: form.items.map((item) => (item.key === key ? change(item) : item)) };
 
 /** The texts the event is guessed from: the purpose and every line's description. */
 const describedIn = (form: FormState) => [form.purpose, ...form.items.map((item) => item.description)];
@@ -186,12 +266,16 @@ function chosenEvent(form: FormState, events: FormEvent[]): { event: string; gue
   return { event: guessed.length === 1 ? guessed[0] : "", guessed };
 }
 
+/** "Bay Bus Co. $850.00": who an invoice pays, and how much. */
+const payVendor = (input: RequestInput) => `${input.vendorName} ${formatMoney(input.items.reduce((sum, item) => sum + item.amountCents, 0))}`;
+
 /** The preview step's line about what happens after signing; null when it's the same as always. */
 function afterSigningPreview(input: RequestInput, events: FormEvent[], email: string): string | null {
-  if (input.checkDelivery !== "mail") return afterSigning(input.event, events, email);
+  const invoice = input.kind === "invoice";
+  if (input.checkDelivery !== "mail" && !invoice) return afterSigning(input.event, events, email);
   const event = findEvent(events, input.event);
   const routing = event ? chairRouting(event, email) : null;
-  const mailTo = `Then the PTA's bank mails your check to ${formatAddress(input)}.`;
+  const mailTo = invoice ? `Then the PTA pays ${payVendor(input)}.` : `Then the PTA's bank mails your check to ${formatAddress(input)}.`;
   if (event && routing?.step === "Waiting") return `After you sign, this goes to the ${event.name} Budget Steward to sign, then to two of the PTA's check signers. ${mailTo}`;
   return `After you sign, two of the PTA's check signers approve the payment. ${mailTo}`;
 }
@@ -203,7 +287,10 @@ function toRequestInput(
   requester: Requester,
   events: FormEvent[],
   mailing: boolean,
+  invoices: boolean,
+  fixing: boolean,
 ): { input: RequestInput | null; problems: string[] } {
+  if (form.payee === "vendor") return toInvoiceInput(form, stipends, requester, events, invoices, fixing);
   const problems: string[] = [];
   const items: RequestInput["items"] = [];
   form.items.forEach((item, i) => {
@@ -228,11 +315,8 @@ function toRequestInput(
   });
   const donationCents = form.donation.trim() ? parseMoney(form.donation) : 0;
   if (donationCents === null) problems.push("Enter the donation as an amount, like 5.00, or leave it blank.");
-  if (!form.payeeName.trim()) problems.push("Enter your name.");
-  if (requester.teacher) {
-    if (!form.grade.trim()) problems.push("Enter the grade you teach.");
-    if (!form.room.trim()) problems.push("Enter your room number.");
-  }
+  const shared = sharedProblems(form, requester, events);
+  problems.push(...shared.problems);
   if (form.phone.replace(/\D/g, "").length < 7) problems.push("Enter a phone number.");
   const mailed = form.checkDelivery === "mail";
   // A draft may have chosen mail before mailing was switched off for the account.
@@ -242,13 +326,11 @@ function toRequestInput(
     if (found.address) problems.push(found.address);
     if (found.cityStateZip) problems.push(found.cityStateZip);
   }
-  if (!form.purpose.trim()) problems.push("Say what the expenditure was for.");
-  // A draft may name an event that has since come off the list.
-  const { event } = chosenEvent(form, events);
-  if (event && !findEvent(events, event)) problems.push(`"${event}" isn't on the list of PTA events any more. Choose another, or "Not for an event".`);
+  const { event } = shared;
   if (problems.length) return { input: null, problems };
   return {
     input: {
+      kind: "reimbursement",
       payeeName: form.payeeName.trim(),
       ptaPosition: requester.teacher ? teacherPosition(form.grade, form.room) : otherPosition(form.ptaPosition),
       phone: form.phone.trim(),
@@ -259,6 +341,88 @@ function toRequestInput(
       event,
       items,
       donationCents: donationCents ?? 0,
+      vendorName: "",
+      vendorEmail: "",
+      invoiceNumber: "",
+      dueDate: "",
+      requesterNote: "",
+    },
+    problems,
+  };
+}
+
+/** The name, position, purpose and event problems both answers share. */
+function sharedProblems(form: FormState, requester: Requester, events: FormEvent[]): { problems: string[]; event: string } {
+  const problems: string[] = [];
+  if (!form.payeeName.trim()) problems.push("Enter your name.");
+  if (requester.teacher) {
+    if (!form.grade.trim()) problems.push("Enter the grade you teach.");
+    if (!form.room.trim()) problems.push("Enter your room number.");
+  }
+  if (!form.purpose.trim()) problems.push("Say what the expenditure was for.");
+  // A draft may name an event that has since come off the list.
+  const { event } = chosenEvent(form, events);
+  if (event && !findEvent(events, event)) problems.push(`"${event}" isn't on the list of PTA events any more. Choose another, or "Not for an event".`);
+  return { problems, event };
+}
+
+/** An invoice: the vendor's fields and the invoice's one line, for the PTA to pay the vendor. */
+function toInvoiceInput(
+  form: FormState,
+  stipends: StipendStatus[],
+  requester: Requester,
+  events: FormEvent[],
+  invoices: boolean,
+  fixing: boolean,
+): { input: RequestInput | null; problems: string[] } {
+  // A draft may have chosen the vendor before invoices were switched off for the account. A fix can't change who the PTA pays.
+  if (!invoices) return { input: null, problems: [fixing ? INVOICES_GONE : `${INVOICES_GONE} ${CHOOSE_ME}`] };
+  const { problems, event } = sharedProblems(form, requester, events);
+  const vendor = {
+    vendorName: form.vendorName,
+    address: form.vendorAddress,
+    cityStateZip: form.vendorCityStateZip,
+    phone: form.vendorPhone,
+    vendorEmail: form.vendorEmail,
+    invoiceNumber: form.invoiceNumber,
+    dueDate: form.dueDate,
+    requesterNote: form.note,
+  };
+  problems.push(...Object.values(vendorProblems(vendor)));
+  const { invoice } = form;
+  const amountCents = parseMoney(invoice.amount);
+  if (amountCents === null || amountCents <= 0) problems.push("Enter the amount to pay, like 850.00.");
+  const done = invoice.receipts.filter((r) => r.status === "done" && r.fileId && r.mimeType);
+  if (invoice.receipts.some((r) => r.status === "uploading")) problems.push("Wait for the invoice to finish uploading.");
+  else if (done.length === 0) problems.push("Add a photo or PDF of the invoice.");
+  const funding = invoice.funding === "none" || stipends.some((s) => s.id === invoice.funding) ? invoice.funding : "";
+  if (stipends.length > 0 && !funding) problems.push(`Choose which stipend the invoice is paid from, or "Not from a stipend".`);
+  if (problems.length) return { input: null, problems };
+  return {
+    input: {
+      kind: "invoice",
+      payeeName: form.payeeName.trim(),
+      ptaPosition: requester.teacher ? teacherPosition(form.grade, form.room) : otherPosition(form.ptaPosition),
+      phone: vendor.phone.trim(),
+      checkDelivery: "",
+      address: vendor.address.trim(),
+      cityStateZip: vendor.cityStateZip.trim(),
+      purpose: form.purpose.trim(),
+      event,
+      items: [
+        {
+          description: invoiceLine(vendor),
+          amountCents: amountCents ?? 0,
+          receipts: done.map((r) => ({ fileId: r.fileId!, name: r.name, mimeType: r.mimeType! })),
+          funding: stipends.length > 0 ? funding : "none",
+        },
+      ],
+      donationCents: 0,
+      vendorName: vendor.vendorName.trim(),
+      vendorEmail: vendor.vendorEmail.trim(),
+      invoiceNumber: vendor.invoiceNumber.trim(),
+      dueDate: vendor.dueDate.trim(),
+      requesterNote: vendor.requesterNote.trim(),
     },
     problems,
   };
@@ -296,12 +460,21 @@ export function NewRequestForm({
   funding,
   events,
   fix,
+  invoices,
+  startWith,
+  ownInvoices,
 }: {
   email: string;
   apEmail: string;
   sendPacketsTo: PacketRecipient;
   /** Whether "Mail it to me" is offered to this account. */
   mailing: boolean;
+  /** Whether "A vendor, for an invoice" is offered to this account. */
+  invoices: boolean;
+  /** "vendor" when the form opens from "Pay an invoice". */
+  startWith?: "vendor";
+  /** The requester's own invoice requests, so the form can warn about paying one twice. */
+  ownInvoices: InvoiceRowCells[];
   profile: Profile | null;
   requester: Requester;
   funding: FundingOptions;
@@ -312,19 +485,24 @@ export function NewRequestForm({
 }) {
   const mounted = useSyncExternalStore(noop, () => true, () => false);
   if (!mounted) return <p className="text-neutral-500">Loading…</p>;
-  const draft = loadDraft(email, requester, fixScope(fix));
+  const saved = loadDraft(email, requester, fixScope(fix));
+  // "Pay an invoice" opens on the vendor, a draft included: it kept what was typed for both answers.
+  const payee: FormState["payee"] | null = !fix && startWith === "vendor" && invoices ? "vendor" : null;
+  const draft = saved && payee ? { ...saved, payee } : saved;
   return (
     <RequestForm
       email={email}
       apEmail={apEmail}
       sendPacketsTo={sendPacketsTo}
       mailing={mailing}
+      invoices={invoices}
+      ownInvoices={ownInvoices}
       profile={profile}
       requester={requester}
       funding={funding}
       events={events}
       fix={fix}
-      initialForm={draft ?? (fix ? formFromRequest(fix.request, requester) : emptyForm(profile, requester))}
+      initialForm={draft ?? (fix ? formFromRequest(fix.request, requester) : emptyForm(profile, requester, payee ?? "me"))}
       prefilled={!draft && !fix && profile !== null}
     />
   );
@@ -336,6 +514,8 @@ interface RequestFormProps {
   /** Whether the signed packet went to AP, or only to the requester to forward by hand. */
   sendPacketsTo: PacketRecipient;
   mailing: boolean;
+  invoices: boolean;
+  ownInvoices: InvoiceRowCells[];
   profile: Profile | null;
   requester: Requester;
   /** The requester's stipends before this request; none means the form doesn't ask. */
@@ -347,7 +527,21 @@ interface RequestFormProps {
   prefilled: boolean;
 }
 
-function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requester, funding: initialFunding, events, fix, initialForm, prefilled }: RequestFormProps) {
+function RequestForm({
+  email,
+  apEmail,
+  sendPacketsTo,
+  mailing,
+  invoices,
+  ownInvoices,
+  profile,
+  requester,
+  funding: initialFunding,
+  events,
+  fix,
+  initialForm,
+  prefilled,
+}: RequestFormProps) {
   const scope = fixScope(fix);
   const [form, setForm] = useState<FormState>(initialForm);
   // After a submission, "Start another" prefills from what was just sent.
@@ -371,6 +565,8 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
     signers: { reached: number; notReached: number } | null;
     /** Set for a mailed check: where it goes. */
     mailTo: string | null;
+    /** Set for an invoice: who the PTA pays, and how much ("Bay Bus Co. $850.00"). */
+    payTo: string | null;
   } | null>(null);
   const padRef = useRef<SignaturePadHandle>(null);
 
@@ -385,30 +581,18 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
   const update = useCallback(<K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value })), []);
 
   const updateItem = useCallback((key: string, patch: Partial<ItemState>) => {
-    setForm((f) => ({ ...f, items: f.items.map((item) => (item.key === key ? { ...item, ...patch } : item)) }));
+    setForm((f) => changeLine(f, key, (item) => ({ ...item, ...patch })));
   }, []);
 
   const updateReceipt = useCallback((itemKey: string, receiptKey: string, patch: Partial<ReceiptState>) => {
-    setForm((f) => ({
-      ...f,
-      items: f.items.map((item) =>
-        item.key === itemKey ? { ...item, receipts: item.receipts.map((r) => (r.key === receiptKey ? { ...r, ...patch } : r)) } : item,
-      ),
-    }));
+    setForm((f) => changeLine(f, itemKey, (item) => ({ ...item, receipts: item.receipts.map((r) => (r.key === receiptKey ? { ...r, ...patch } : r)) })));
   }, []);
 
   const addFiles = useCallback(
     (itemKey: string, files: File[]) => {
       for (const file of files) {
         const receiptKey = newKey();
-        setForm((f) => ({
-          ...f,
-          items: f.items.map((item) =>
-            item.key === itemKey
-              ? { ...item, receipts: [...item.receipts, { key: receiptKey, name: file.name, size: file.size, status: "uploading", progress: 0 }] }
-              : item,
-          ),
-        }));
+        setForm((f) => changeLine(f, itemKey, (item) => ({ ...item, receipts: [...item.receipts, { key: receiptKey, name: file.name, size: file.size, status: "uploading", progress: 0 }] })));
         uploadReceipt(file, (fraction) => updateReceipt(itemKey, receiptKey, { progress: fraction }))
           .then((uploaded) =>
             updateReceipt(itemKey, receiptKey, { status: "done", progress: 1, fileId: uploaded.fileId, name: uploaded.name, mimeType: uploaded.mimeType, size: uploaded.size }),
@@ -422,10 +606,7 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
   );
 
   const removeReceipt = useCallback((itemKey: string, receiptKey: string) => {
-    setForm((f) => ({
-      ...f,
-      items: f.items.map((item) => (item.key === itemKey ? { ...item, receipts: item.receipts.filter((r) => r.key !== receiptKey) } : item)),
-    }));
+    setForm((f) => changeLine(f, itemKey, (item) => ({ ...item, receipts: item.receipts.filter((r) => r.key !== receiptKey) })));
   }, []);
 
   /** Puts a receipt already uploaded for another line on this one too: one receipt split between stipends. */
@@ -436,24 +617,32 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
     }));
   }, []);
 
+  const vendor = form.payee === "vendor";
+  // The lines this request claims, as the form stands: the receipts, or the invoice with no donation.
+  const lines = useMemo(() => (vendor ? [form.invoice] : form.items), [vendor, form.invoice, form.items]);
+  const donationField = vendor ? "" : form.donation;
+
   const totals = useMemo(() => {
-    const total = form.items.reduce((sum, item) => sum + (parseMoney(item.amount) ?? 0), 0);
-    const donation = parseMoney(form.donation) ?? 0;
+    const total = lines.reduce((sum, item) => sum + (parseMoney(item.amount) ?? 0), 0);
+    const donation = parseMoney(donationField) ?? 0;
     return { total, donation, claimed: Math.max(0, total - donation) };
-  }, [form.items, form.donation]);
+  }, [lines, donationField]);
 
   // What this request takes from each stipend, as the form stands.
   const shares = useMemo(
     () =>
       fundingSplit({
-        items: form.items.map((item) => ({ amountCents: parseMoney(item.amount) ?? 0, funding: item.funding })),
-        donationCents: parseMoney(form.donation) ?? 0,
+        items: lines.map((item) => ({ amountCents: parseMoney(item.amount) ?? 0, funding: item.funding })),
+        donationCents: parseMoney(donationField) ?? 0,
       }).filter((share) => share.funding),
-    [form.items, form.donation],
+    [lines, donationField],
   );
 
+  // Another of the requester's own requests for this invoice; a warning, never a block.
+  const already = vendor ? sameInvoice(ownInvoices, { vendorName: form.vendorName, invoiceNumber: form.invoiceNumber }, fix?.requestId ?? "") : [];
+
   async function preview() {
-    const { input, problems: found } = toRequestInput(form, funding.stipends, requester, events, mailing);
+    const { input, problems: found } = toRequestInput(form, funding.stipends, requester, events, mailing, invoices, !!fix);
     setProblems(found);
     if (!input) {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -512,15 +701,28 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
       }
       removeDraft(email, scope);
       const mailed = requestInput.checkDelivery === "mail";
-      latestProfile.current = {
-        payeeName: requestInput.payeeName,
-        ptaPosition: requestInput.ptaPosition,
-        phone: requestInput.phone,
-        checkDelivery: requestInput.checkDelivery,
-        // The address stays for next time even when this request wasn't mailed.
-        address: mailed ? requestInput.address : form.address,
-        cityStateZip: mailed ? requestInput.cityStateZip : form.cityStateZip,
-      };
+      const invoice = requestInput.kind === "invoice";
+      const last = latestProfile.current;
+      latestProfile.current =
+        invoice || !requestInput.checkDelivery
+          ? // An invoice's phone and address are the vendor's: only the name and position carry over.
+            {
+              payeeName: requestInput.payeeName,
+              ptaPosition: requestInput.ptaPosition,
+              phone: last?.phone ?? "",
+              checkDelivery: last?.checkDelivery ?? "mailbox",
+              address: last?.address ?? "",
+              cityStateZip: last?.cityStateZip ?? "",
+            }
+          : {
+              payeeName: requestInput.payeeName,
+              ptaPosition: requestInput.ptaPosition,
+              phone: requestInput.phone,
+              checkDelivery: requestInput.checkDelivery,
+              // The address stays for next time even when this request wasn't mailed.
+              address: mailed ? requestInput.address : form.address,
+              cityStateZip: mailed ? requestInput.cityStateZip : form.cityStateZip,
+            };
       if (body.funding) setFunding(body.funding);
       setResult({
         requestId: body.requestId,
@@ -530,6 +732,7 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
         chair: body.chair ?? null,
         signers: body.signers ?? null,
         mailTo: mailed ? formatAddress(requestInput) : null,
+        payTo: invoice ? payVendor(requestInput) : null,
       });
       setStep("done");
       window.scrollTo({ top: 0 });
@@ -557,7 +760,8 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
       : "Discard this draft? Anything you've entered, including uploaded receipts, will be removed from the form.";
     if (!window.confirm(question)) return;
     removeDraft(email, scope);
-    setForm(fix ? formFromRequest(fix.request, requester) : emptyForm(latestProfile.current, requester));
+    // The answer to "Who is the PTA paying?" stays; everything typed for either goes.
+    setForm(fix ? formFromRequest(fix.request, requester) : emptyForm(latestProfile.current, requester, invoices ? form.payee : "me"));
     setProblems([]);
     window.scrollTo({ top: 0 });
   }
@@ -577,7 +781,7 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
 
   if (step === "done" && result) {
     const toAp = sendPacketsTo === "ap";
-    const { chair, signers, mailTo } = result;
+    const { chair, signers, mailTo, payTo } = result;
     const doneLabel = result.version > 1 ? `${result.requestId}, version ${result.version},` : result.requestId;
     return (
       <div className="mx-auto max-w-lg space-y-4">
@@ -591,9 +795,17 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
             the form&apos;s VP/Chairman line.{" "}
             {mailTo
               ? `Once they sign, two of the PTA's check signers approve the payment. Then the PTA's bank mails your check to ${mailTo}.`
-              : toAp
+              : payTo
+                ? `Once they sign, two of the PTA's check signers approve the payment. Then the PTA pays ${payTo}.`
+                : toAp
                 ? "Once they sign, it goes to the PTA's accounts payable team by itself."
                 : "Once they sign, you'll get the co-signed PDF by email to forward to the PTA."}
+            {result.emailed ? ` A copy of what you signed went to ${email}.` : ""}
+          </p>
+        ) : signers && payTo ? (
+          <p className="text-neutral-700">
+            Your request <strong>{doneLabel}</strong> is signed and on its way to the PTA&apos;s check signers. Two of them approve the payment, then it goes
+            to the PTA by itself and the PTA pays {payTo}.
             {result.emailed ? ` A copy of what you signed went to ${email}.` : ""}
           </p>
         ) : signers && mailTo ? (
@@ -705,13 +917,13 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
         </div>
         {problemBox}
         <div className="card p-2">
-          <PdfPreview src={previewUrl} title="Preview of your reimbursement packet" />
+          <PdfPreview src={previewUrl} title={requestInput.kind === "invoice" ? "Preview of your invoice payment packet" : "Preview of your reimbursement packet"} />
           <div className="flex items-center justify-between px-2 pt-2 text-sm">
             <a href={previewUrl} target="_blank" rel="noopener" className="underline">
               Open preview in a new tab
             </a>
             <span className="text-neutral-500">
-              Reimbursement claimed: {formatMoney(totals.claimed)}
+              {requestInput.kind === "invoice" ? "Amount to pay" : "Reimbursement claimed"}: {formatMoney(totals.claimed)}
               {funding.stipends.length > 0 && shares.length > 0 ? ` · ${fundingSummary(shares)}` : ""}
             </span>
           </div>
@@ -739,7 +951,7 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
           )}
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>{CONSENT_LABEL}</span>
+            <span>{requestInput.kind === "invoice" ? INVOICE_CONSENT_LABEL : CONSENT_LABEL}</span>
           </label>
           <div className="flex flex-wrap gap-3">
             <button type="button" className="btn-primary" onClick={submit} disabled={!consent || busy === "submit"}>
@@ -774,6 +986,13 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
             {fix.version + 1}; the version you signed before is kept.
           </p>
         </div>
+      ) : vendor ? (
+        <div>
+          <h1 className="text-2xl font-semibold">Pay an invoice</h1>
+          <p className="text-neutral-600">
+            The PTA pays the vendor by bill pay or ACH, once two of its check signers approve the payment. One request pays one invoice.
+          </p>
+        </div>
       ) : (
         <div>
           <h1 className="text-2xl font-semibold">New reimbursement request</h1>
@@ -784,6 +1003,9 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
         </div>
       )}
       {problemBox}
+
+      {/* A fix can't change who the PTA pays. */}
+      {!fix && (invoices || vendor) && <PayeeChoice form={form} invoices={invoices} update={update} />}
 
       <section className="card space-y-4">
         <h2 className="text-lg font-semibold">About you</h2>
@@ -833,19 +1055,24 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
               </p>
             </div>
           )}
-          <div>
-            <label htmlFor="phone" className="label">
-              Phone
-            </label>
-            <input id="phone" className="field" type="tel" autoComplete="tel" inputMode="tel" value={form.phone} onChange={(e) => update("phone", e.target.value)} />
-          </div>
+          {/* The phone on an invoice's form is the vendor's. */}
+          {!vendor && (
+            <div>
+              <label htmlFor="phone" className="label">
+                Phone
+              </label>
+              <input id="phone" className="field" type="tel" autoComplete="tel" inputMode="tel" value={form.phone} onChange={(e) => update("phone", e.target.value)} />
+            </div>
+          )}
           <div>
             <label htmlFor="requesterEmail" className="label">Email</label>
             <input id="requesterEmail" className="field bg-neutral-100" value={email} readOnly />
           </div>
         </div>
-        <CheckDelivery form={form} mailing={mailing} update={update} />
+        {!vendor && <CheckDelivery form={form} mailing={mailing} update={update} />}
       </section>
+
+      {vendor && <VendorDetails form={form} update={update} />}
 
       <section className="card space-y-4">
         <h2 className="text-lg font-semibold">What was it for?</h2>
@@ -853,108 +1080,201 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
           <label htmlFor="purpose" className="label">
             Expenditure was for
           </label>
-          <input id="purpose" className="field" placeholder="2nd grade art supplies" maxLength={60} value={form.purpose} onChange={(e) => update("purpose", e.target.value)} />
+          <input id="purpose" className="field" placeholder={vendor ? "Field trip bus" : "2nd grade art supplies"} maxLength={60} value={form.purpose} onChange={(e) => update("purpose", e.target.value)} />
         </div>
         {/* Also shown with no events listed when a draft names one that has gone, so it can be cleared. */}
         {(events.length > 0 || form.event) && (
-          <EventChoice form={form} events={events} email={email} mailed={mailing && form.checkDelivery === "mail"} onChange={(event) => update("event", event)} />
+          <EventChoice
+            form={form}
+            events={events}
+            email={email}
+            mailed={vendor || (mailing && form.checkDelivery === "mail")}
+            onChange={(event) => update("event", event)}
+          />
         )}
       </section>
 
-      <section className="space-y-4">
-        <h2 className="text-lg font-semibold">Receipts</h2>
-        {form.items.map((item, index) => (
-          <div key={item.key} className="card space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-medium">Line {index + 1}</h3>
-              {form.items.length > 1 && (
-                <button type="button" className="text-sm text-neutral-500 hover:text-red-700" onClick={() => update("items", form.items.filter((i) => i.key !== item.key))}>
-                  Remove line
-                </button>
-              )}
+      {vendor ? (
+        <section className="card space-y-4">
+          <h2 className="text-lg font-semibold">The invoice</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="invoiceNumber" className="label">
+                Invoice number <span className="font-normal text-neutral-500">(optional)</span>
+              </label>
+              <input
+                id="invoiceNumber"
+                className="field"
+                placeholder="1042"
+                maxLength={INVOICE_NUMBER_MAX}
+                value={form.invoiceNumber}
+                onChange={(e) => update("invoiceNumber", e.target.value)}
+              />
             </div>
-            <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
-              <div>
-                <label htmlFor={`desc-${item.key}`} className="label">
-                  Description <span className="font-normal text-neutral-500">({item.description.length}/{DESCRIPTION_MAX})</span>
-                </label>
+            <div>
+              <label htmlFor="dueDate" className="label">
+                Due date <span className="font-normal text-neutral-500">(optional)</span>
+              </label>
+              <input id="dueDate" className="field" type="date" value={form.dueDate} onChange={(e) => update("dueDate", e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="invoiceAmount" className="label">
+                Amount to pay
+              </label>
+              <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-neutral-500">$</span>
                 <input
-                  id={`desc-${item.key}`}
-                  className="field"
-                  placeholder="Target, markers and paper"
-                  maxLength={DESCRIPTION_MAX}
-                  value={item.description}
-                  onChange={(e) => updateItem(item.key, { description: e.target.value })}
+                  id="invoiceAmount"
+                  className="field pl-7"
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  value={form.invoice.amount}
+                  onChange={(e) => updateItem(form.invoice.key, { amount: e.target.value })}
+                  aria-describedby="invoiceAmount_help"
                 />
               </div>
-              <div>
-                <label htmlFor={`amt-${item.key}`} className="label">
-                  Amount
-                </label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-neutral-500">$</span>
-                  <input
-                    id={`amt-${item.key}`}
-                    className="field pl-7"
-                    inputMode="decimal"
-                    placeholder="0.00"
-                    value={item.amount}
-                    onChange={(e) => updateItem(item.key, { amount: e.target.value })}
-                  />
-                </div>
-              </div>
+              <p id="invoiceAmount_help" className="mt-1 text-xs text-neutral-500">
+                Usually the invoice&apos;s total. Less for a deposit.
+              </p>
             </div>
             {funding.stipends.length > 0 && (
               <div>
-                <label htmlFor={`funding-${item.key}`} className="label">
+                <label htmlFor="invoiceFunding" className="label">
                   Paid from
                 </label>
-                <select id={`funding-${item.key}`} className="field" value={item.funding} onChange={(e) => updateItem(item.key, { funding: e.target.value })}>
-                  <option value="" disabled>
-                    Choose a stipend…
-                  </option>
-                  {funding.stipends.map((stipend) => (
-                    <option key={stipend.id} value={stipend.id}>
-                      {stipend.label}
-                      {stipend.sharedWith ? ` (shared with ${stipend.sharedWith})` : ""}
-                      {stipendLeft(stipend) ? ` · ${stipendLeft(stipend)}` : ""}
-                    </option>
-                  ))}
-                  <option value="none">Not from a stipend</option>
-                </select>
+                <StipendSelect id="invoiceFunding" stipends={funding.stipends} value={form.invoice.funding} onChange={(value) => updateItem(form.invoice.key, { funding: value })} />
               </div>
             )}
-            <div>
-              <div className="label">Receipt</div>
-              <ReceiptUpload receipts={item.receipts} onFiles={(files) => addFiles(item.key, files)} onRemove={(key) => removeReceipt(item.key, key)} />
-              <ShareReceipt items={form.items} item={item} onShare={(receipt) => shareReceipt(item.key, receipt)} />
-              <p className="mt-2 text-xs text-neutral-500">
-                Tip: cover or crop card numbers and home addresses before you upload. A long receipt can be several photos.
-              </p>
-            </div>
           </div>
-        ))}
-        <button type="button" className="btn-secondary" onClick={() => update("items", [...form.items, newItem(form.items[form.items.length - 1]?.funding ?? "")])}>
-          + Add another receipt
-        </button>
-      </section>
+          <div>
+            <div className="label">The invoice</div>
+            <ReceiptUpload
+              receipts={form.invoice.receipts}
+              onFiles={(files) => addFiles(form.invoice.key, files)}
+              onRemove={(key) => removeReceipt(form.invoice.key, key)}
+            />
+            <p className="mt-2 text-xs text-neutral-500">
+              Add the vendor&apos;s quote or contract too, if there is one. Don&apos;t upload a W-9: it can hold a Social Security number, so the PTA collects
+              W-9s separately.
+            </p>
+          </div>
+          {form.vendorName.trim() && (
+            <p className="text-sm text-neutral-600">
+              On the form: <span className="font-medium text-neutral-800">{invoiceLine(form)}</span>, {formatMoney(totals.total)}
+            </p>
+          )}
+          {already.length > 0 && (
+            <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              You&apos;ve already asked the PTA to pay {invoiceLine(form).replace(/^Invoice/, "invoice")} ({already.map((r) => r.request_id).join(", ")}). You
+              can still send this one if it&apos;s a second payment, like the rest after a deposit.
+            </p>
+          )}
+          <div>
+            <label htmlFor="note" className="label">
+              Note for the PTA <span className="font-normal text-neutral-500">(optional, {form.note.length}/{REQUESTER_NOTE_MAX})</span>
+            </label>
+            <textarea
+              id="note"
+              className="field"
+              rows={2}
+              maxLength={REQUESTER_NOTE_MAX}
+              placeholder="Vendor asked to be paid by ACH"
+              value={form.note}
+              onChange={(e) => update("note", e.target.value)}
+              aria-describedby="note_help"
+            />
+            <p id="note_help" className="mt-1 text-xs text-neutral-500">
+              For the check signers and the accounts payable team. It isn&apos;t printed on either form.
+            </p>
+          </div>
+          {drawnOn(shares).map(({ stipend, share }) => stipend.remainingCents !== null && <StipendAfter key={stipend.id} stipend={stipend} claimedCents={share.claimedCents} />)}
+        </section>
+      ) : (
+        <>
+          <section className="space-y-4">
+            <h2 className="text-lg font-semibold">Receipts</h2>
+            {form.items.map((item, index) => (
+              <div key={item.key} className="card space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-medium">Line {index + 1}</h3>
+                  {form.items.length > 1 && (
+                    <button type="button" className="text-sm text-neutral-500 hover:text-red-700" onClick={() => update("items", form.items.filter((i) => i.key !== item.key))}>
+                      Remove line
+                    </button>
+                  )}
+                </div>
+                <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
+                  <div>
+                    <label htmlFor={`desc-${item.key}`} className="label">
+                      Description <span className="font-normal text-neutral-500">({item.description.length}/{DESCRIPTION_MAX})</span>
+                    </label>
+                    <input
+                      id={`desc-${item.key}`}
+                      className="field"
+                      placeholder="Target, markers and paper"
+                      maxLength={DESCRIPTION_MAX}
+                      value={item.description}
+                      onChange={(e) => updateItem(item.key, { description: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor={`amt-${item.key}`} className="label">
+                      Amount
+                    </label>
+                    <div className="relative">
+                      <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-neutral-500">$</span>
+                      <input
+                        id={`amt-${item.key}`}
+                        className="field pl-7"
+                        inputMode="decimal"
+                        placeholder="0.00"
+                        value={item.amount}
+                        onChange={(e) => updateItem(item.key, { amount: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                </div>
+                {funding.stipends.length > 0 && (
+                  <div>
+                    <label htmlFor={`funding-${item.key}`} className="label">
+                      Paid from
+                    </label>
+                    <StipendSelect id={`funding-${item.key}`} stipends={funding.stipends} value={item.funding} onChange={(value) => updateItem(item.key, { funding: value })} />
+                  </div>
+                )}
+                <div>
+                  <div className="label">Receipt</div>
+                  <ReceiptUpload receipts={item.receipts} onFiles={(files) => addFiles(item.key, files)} onRemove={(key) => removeReceipt(item.key, key)} />
+                  <ShareReceipt items={form.items} item={item} onShare={(receipt) => shareReceipt(item.key, receipt)} />
+                  <p className="mt-2 text-xs text-neutral-500">
+                    Tip: cover or crop card numbers and home addresses before you upload. A long receipt can be several photos.
+                  </p>
+                </div>
+              </div>
+            ))}
+            <button type="button" className="btn-secondary" onClick={() => update("items", [...form.items, newItem(form.items[form.items.length - 1]?.funding ?? "")])}>
+              + Add another receipt
+            </button>
+          </section>
 
-      <section className="card space-y-4">
-        <h2 className="text-lg font-semibold">Totals</h2>
-        <dl className="grid grid-cols-2 gap-y-2 text-sm">
-          <dt className="text-neutral-600">Total expense</dt>
-          <dd className="text-right font-medium">{formatMoney(totals.total)}</dd>
-          <dt className="text-neutral-600">
-            <label htmlFor="donation">Not claimed, donate to PTA (optional)</label>
-          </dt>
-          <dd className="text-right">
-            <input id="donation" className="field w-32 text-right" inputMode="decimal" placeholder="0.00" value={form.donation} onChange={(e) => update("donation", e.target.value)} />
-          </dd>
-          <dt className="font-medium">Reimbursement claimed</dt>
-          <dd className="text-right text-lg font-semibold">{formatMoney(totals.claimed)}</dd>
-        </dl>
-        {drawnOn(shares).map(({ stipend, share }) => stipend.remainingCents !== null && <StipendAfter key={stipend.id} stipend={stipend} claimedCents={share.claimedCents} />)}
-      </section>
+          <section className="card space-y-4">
+            <h2 className="text-lg font-semibold">Totals</h2>
+            <dl className="grid grid-cols-2 gap-y-2 text-sm">
+              <dt className="text-neutral-600">Total expense</dt>
+              <dd className="text-right font-medium">{formatMoney(totals.total)}</dd>
+              <dt className="text-neutral-600">
+                <label htmlFor="donation">Not claimed, donate to PTA (optional)</label>
+              </dt>
+              <dd className="text-right">
+                <input id="donation" className="field w-32 text-right" inputMode="decimal" placeholder="0.00" value={form.donation} onChange={(e) => update("donation", e.target.value)} />
+              </dd>
+              <dt className="font-medium">Reimbursement claimed</dt>
+              <dd className="text-right text-lg font-semibold">{formatMoney(totals.claimed)}</dd>
+            </dl>
+            {drawnOn(shares).map(({ stipend, share }) => stipend.remainingCents !== null && <StipendAfter key={stipend.id} stipend={stipend} claimedCents={share.claimedCents} />)}
+          </section>
+        </>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" className="btn-primary" disabled={busy === "preview"}>
@@ -1005,6 +1325,142 @@ function EventChoice({ form, events, email, mailed, onChange }: { form: FormStat
         <p>{next ?? "Classroom supplies and anything else not for a PTA event: leave it on \"Not for an event\"."}</p>
       </div>
     </div>
+  );
+}
+
+/** Which of the requester's stipends a line is paid from, or "Not from a stipend". */
+function StipendSelect({ id, stipends, value, onChange }: { id: string; stipends: StipendStatus[]; value: string; onChange: (value: string) => void }) {
+  return (
+    <select id={id} className="field" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="" disabled>
+        Choose a stipend…
+      </option>
+      {stipends.map((stipend) => (
+        <option key={stipend.id} value={stipend.id}>
+          {stipend.label}
+          {stipend.sharedWith ? ` (shared with ${stipend.sharedWith})` : ""}
+          {stipendLeft(stipend) ? ` · ${stipendLeft(stipend)}` : ""}
+        </option>
+      ))}
+      <option value="none">Not from a stipend</option>
+    </select>
+  );
+}
+
+/**
+ * "Who is the PTA paying?": the requester, for something they bought, or a
+ * vendor, for an invoice. Only asked of an account invoices are switched on
+ * for. A draft that chose the vendor before invoices were switched off shows
+ * no choice picked, and a note to choose again; what was typed is kept.
+ */
+function PayeeChoice({ form, invoices, update }: { form: FormState; invoices: boolean; update: <K extends keyof FormState>(key: K, value: FormState[K]) => void }) {
+  const gone = form.payee === "vendor" && !invoices;
+  const radio = (value: FormState["payee"], label: string) => (
+    <label className="flex items-center gap-2">
+      <input type="radio" name="payee" checked={form.payee === value && !gone} onChange={() => update("payee", value)} />
+      {label}
+    </label>
+  );
+  return (
+    <fieldset className="card space-y-3">
+      <legend className="sr-only">Who is the PTA paying?</legend>
+      <h2 className="text-lg font-semibold" aria-hidden>
+        Who is the PTA paying?
+      </h2>
+      <div className="flex flex-wrap gap-4 text-sm">
+        {radio("me", "Me, for something I bought")}
+        {invoices && radio("vendor", "A vendor, for an invoice")}
+      </div>
+      {gone && <p className="text-xs text-amber-800">{INVOICES_GONE} {CHOOSE_ME}</p>}
+      {form.payee === "vendor" && invoices && (
+        <p className="text-xs text-neutral-500">
+          Already paid it yourself? Choose <em>Me</em> and you&apos;ll be paid back.
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+/** The vendor the PTA pays: on the PTA's form as the payee, and on the FO10. */
+function VendorDetails({ form, update }: { form: FormState; update: <K extends keyof FormState>(key: K, value: FormState[K]) => void }) {
+  return (
+    <section className="card space-y-4">
+      <h2 className="text-lg font-semibold">The vendor</h2>
+      <p className="text-sm text-neutral-500">As it&apos;s written on the invoice. The PTA pays exactly this name and address.</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="vendorName" className="label">
+            Vendor name
+          </label>
+          <input
+            id="vendorName"
+            className="field"
+            autoComplete="off"
+            placeholder="Bay Bus Co."
+            maxLength={VENDOR_NAME_MAX}
+            value={form.vendorName}
+            onChange={(e) => update("vendorName", e.target.value)}
+          />
+        </div>
+        <div>
+          <label htmlFor="vendorPhone" className="label">
+            Vendor phone
+          </label>
+          <input
+            id="vendorPhone"
+            className="field"
+            type="tel"
+            autoComplete="off"
+            inputMode="tel"
+            placeholder="(415) 555-0142"
+            value={form.vendorPhone}
+            onChange={(e) => update("vendorPhone", e.target.value)}
+          />
+        </div>
+        <div>
+          <label htmlFor="vendorAddress" className="label">
+            Street address
+          </label>
+          <input
+            id="vendorAddress"
+            className="field"
+            autoComplete="off"
+            placeholder="500 Market St Ste 200"
+            maxLength={ADDRESS_MAX}
+            value={form.vendorAddress}
+            onChange={(e) => update("vendorAddress", e.target.value)}
+          />
+        </div>
+        <div>
+          <label htmlFor="vendorCityStateZip" className="label">
+            City, state and ZIP
+          </label>
+          <input
+            id="vendorCityStateZip"
+            className="field"
+            autoComplete="off"
+            placeholder="San Francisco, CA 94105"
+            maxLength={ADDRESS_MAX}
+            value={form.vendorCityStateZip}
+            onChange={(e) => update("vendorCityStateZip", e.target.value)}
+          />
+        </div>
+        <div>
+          <label htmlFor="vendorEmail" className="label">
+            Vendor email <span className="font-normal text-neutral-500">(optional)</span>
+          </label>
+          <input
+            id="vendorEmail"
+            className="field"
+            type="email"
+            autoComplete="off"
+            placeholder="billing@example.com"
+            value={form.vendorEmail}
+            onChange={(e) => update("vendorEmail", e.target.value)}
+          />
+        </div>
+      </div>
+    </section>
   );
 }
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { config } from "@/server/config";
 import { MailtoLink } from "@/components/MailtoLink";
 import { Guide, Questions, Section, Shot } from "@/components/help/Guide";
-import { CheckAndSignSection, EventQuestion, SignInSection, WhatHappensNext, commonQuestions, mailingInGuides, statusList } from "@/components/help/Shared";
+import { CheckAndSignSection, EventQuestion, InvoiceSection, SignInSection, WhatHappensNext, commonQuestions, mailingInGuides, statusList } from "@/components/help/Shared";
 import signIn from "@/images/help/volunteer/sign-in.png";
 import checkEmail from "@/images/help/volunteer/check-email.png";
 import almostThere from "@/images/help/volunteer/almost-there.png";
@@ -99,6 +99,8 @@ export default function VolunteerGuidePage() {
         <p>Tap a request to see its details and open the signed PDF again at any time.</p>
         <Shot src={toAp ? requestAp : requestRequester} alt="A request's details page, waiting for the Fall Festival Budget Steward to sign, with an Open signed PDF button" />
       </WhatHappensNext>
+
+      <InvoiceSection />
 
       <Section title="Common questions">
         <Questions

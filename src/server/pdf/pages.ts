@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { config } from "@/server/config";
 import { formatDateTime } from "@/lib/dates";
+import { needsSigners } from "@/lib/invoice";
 import { formatMoney } from "@/lib/money";
 import { totals, type RequestInput } from "@/lib/request-schema";
 import { winAnsi, wrap } from "@/server/pdf/text";
@@ -132,8 +133,8 @@ export async function appendAuditPage(doc: PDFDocument, input: AuditPageInput): 
   w.field("Pages", `${input.pagesBeforeAudit} before this record: the PTA form (${input.formPages} page${input.formPages === 1 ? "" : "s"}), then the receipts`);
   w.space(6);
   w.sub("Integrity");
-  // A request for an event goes to its chair first, and a mailed check to the check signers, so the email carrying the hash isn't always the one to AP.
-  const emailedTo = request.event || request.checkDelivery === "mail"
+  // A request for an event goes to its chair first, and a mailed check or an invoice to the check signers, so the email carrying the hash isn't always the one to AP.
+  const emailedTo = request.event || needsSigners(request)
     ? "the emails sent when it was signed"
     : config.sendPacketsTo === "ap"
       ? `the submission email to ${config.apEmail}`
@@ -211,9 +212,12 @@ export interface SignerRecord {
 
 export interface SignersPageInput {
   requestId: string;
+  /** The requester, or on an invoice the vendor. */
   payeeName: string;
   /** "123 Main St Apt 4, San Francisco, CA 94127" */
   mailingAddress: string;
+  /** Set on an invoice: its number, blank when it has none. */
+  invoiceNumber: string | null;
   amountCents: number;
   budgetAccount: string;
   paymentAccount: string;
@@ -240,15 +244,17 @@ export interface SignersPageInput {
  */
 export async function appendSignersPage(doc: PDFDocument, input: SignersPageInput): Promise<void> {
   const w = await writer(doc);
+  const invoice = input.invoiceNumber !== null;
   w.heading("Check signers' authorization");
   w.paragraph(
-    `This page was added by the Miraloma PTA reimbursement portal when two of the PTA's check signers authorized request ${input.requestId} for payment by bank bill pay. ` +
+    `This page was added by the Miraloma PTA reimbursement portal when two of the PTA's check signers authorized request ${input.requestId} for payment ${invoice ? "to a vendor by bank bill pay or ACH" : "by bank bill pay"}. ` +
       `Page 1 is the Authorization for Payment via Electronic Services (FO10) they signed. The ${input.packetPages} pages after it are the ${input.packetKind} packet they authorized, unchanged.`,
   );
   w.space(6);
   w.sub("Payment");
-  w.field("Pay to", input.payeeName);
-  w.field("Mail to", input.mailingAddress);
+  w.field(invoice ? "Vendor" : "Pay to", input.payeeName);
+  w.field(invoice ? "Address" : "Mail to", input.mailingAddress);
+  if (invoice) w.field("Invoice", input.invoiceNumber || "(no number)");
   w.field("Amount", formatMoney(input.amountCents));
   w.field("Budget Account", input.budgetAccount);
   if (input.budgetAccountFilled !== null) w.field("Filled in as", `${input.budgetAccountFilled || "(blank)"}, changed by the first signer`);
@@ -266,11 +272,14 @@ export async function appendSignersPage(doc: PDFDocument, input: SignersPageInpu
   w.field("Consent", input.consentText);
   w.field("For the PTA", "The signers' notes, and anything they were asked to look at twice, went to the PTA's accounts payable team with this file, not in it");
   w.space(6);
-  w.sub("Integrity");
-  w.field(`Packet authorized`, `SHA-256 ${input.packetSha256} (the ${input.packetKind} packet, pages 2 to ${input.packetPages + 1})`);
-  w.field("FO10, first signature", `SHA-256 ${input.fo10Sha256}`);
+  // A hash after "SHA-256 " wraps, so the label says it: each fits on one line, and the page stays one page.
+  w.sub("Integrity (SHA-256)");
+  w.field(`Packet, pages 2 to ${input.packetPages + 1}`, input.packetSha256);
+  w.field("FO10, first signature", input.fo10Sha256);
   w.paragraph(
-    "Pay only to the address and amount on the signed FO10. A change to either needs a new request, signed again. " +
+    (invoice
+      ? "Pay only the vendor and amount on the signed FO10; a change needs a new version, signed again. "
+      : "Pay only to the address and amount on the signed FO10. A change to either needs a new request, signed again. ") +
       "The SHA-256 of this file is recorded in the PTA's request log and in the email that sent it to the PTA.",
   );
 }

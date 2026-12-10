@@ -45,6 +45,7 @@ const row = (email: string, extra: Partial<UserRecord> = {}): UserRecord => ({
   grade: "",
   stipend: "",
   mailed_checks: "",
+  invoice_payments: "",
   ...extra,
 });
 

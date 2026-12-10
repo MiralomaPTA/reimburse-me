@@ -81,8 +81,19 @@ export async function loadStoredRequest(files: FileStore, fileId: string): Promi
   if (!line || ![line.page, line.x, line.y, line.width, line.height].every(Number.isFinite)) {
     throw new Error(`The stored request ${fileId} has no VP/Chairman line position`);
   }
-  // Requests saved before a field existed read it as blank.
-  const request = { ...raw.request, event: raw.request.event ?? "", address: raw.request.address ?? "", cityStateZip: raw.request.cityStateZip ?? "" };
+  // Requests saved before a field existed read it as blank, and as a reimbursement.
+  const request: RequestInput = {
+    ...raw.request,
+    kind: raw.request.kind === "invoice" ? "invoice" : "reimbursement",
+    event: raw.request.event ?? "",
+    address: raw.request.address ?? "",
+    cityStateZip: raw.request.cityStateZip ?? "",
+    vendorName: raw.request.vendorName ?? "",
+    vendorEmail: raw.request.vendorEmail ?? "",
+    invoiceNumber: raw.request.invoiceNumber ?? "",
+    dueDate: raw.request.dueDate ?? "",
+    requesterNote: raw.request.requesterNote ?? "",
+  };
   return { ...raw, request, ...(raw.answers ? { answers: answeredInWords(raw.answers) } : {}) };
 }
 

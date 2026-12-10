@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { BUDGET_ACCOUNT_MAX, budgetAccountProblem } from "@/lib/mailing";
-import { SIGNER_CONSENT_TEXT } from "@/server/pdf/types";
+import { SIGNER_CONSENT_TEXT, SIGNER_INVOICE_CONSENT_TEXT } from "@/server/pdf/types";
 import type { Accounts } from "@/server/requests/signers";
 import { SignaturePad, type SignaturePadHandle } from "@/components/SignaturePad";
 
@@ -19,6 +19,7 @@ export function SignerSignForm({
   slot,
   version,
   payeeName,
+  invoice = false,
   accounts,
   billPayAccounts,
 }: {
@@ -27,7 +28,10 @@ export function SignerSignForm({
   /** The line this signer would sign, as the page showed it. */
   slot: 1 | 2;
   version: number;
+  /** The requester's name: on an invoice, the vendor is paid, not them. */
   payeeName: string;
+  /** Whether it pays a vendor's invoice rather than mailing the requester a check. */
+  invoice?: boolean;
   accounts: Accounts;
   billPayAccounts: string[];
 }) {
@@ -242,7 +246,7 @@ export function SignerSignForm({
         </div>
         <label className="flex items-start gap-3 text-sm">
           <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-          <span>{SIGNER_CONSENT_TEXT}</span>
+          <span>{invoice ? SIGNER_INVOICE_CONSENT_TEXT : SIGNER_CONSENT_TEXT}</span>
         </label>
         <button type="button" className="btn-primary" onClick={sign} disabled={!consent || busy !== null}>
           {busy === "sign" ? "Signing…" : "Sign"}

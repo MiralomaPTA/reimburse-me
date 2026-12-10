@@ -24,7 +24,7 @@ const guides = [
   {
     href: "/help/signers",
     title: "I'm a PTA check signer",
-    blurb: "Got an email asking you to authorize a mailed check? What to check before you sign the FO10, and how to send it back.",
+    blurb: "Got an email asking you to authorize a mailed check or a vendor's invoice? What to check before you sign the FO10, and how to send it back.",
   },
   {
     href: "/help/ap",

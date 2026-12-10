@@ -4,7 +4,7 @@ import { getAdapters } from "@/server/adapters";
 import { requireApprovedSession } from "@/server/auth/session";
 import { paidByBillPay, paidHow } from "@/server/ap/actions";
 import { config } from "@/server/config";
-import { paidLine } from "@/server/email/templates";
+import { dueLabel, paidLine } from "@/server/email/templates";
 import { chairSending, type ChairSending, type ResendProblem } from "@/server/requests/chair";
 import { returnedBy } from "@/server/requests/resubmit";
 import { versionOf } from "@/server/requests/rows";
@@ -12,6 +12,7 @@ import { authorizedSending, signerSending, type AuthorizedResendProblem, type Si
 import { formatDateTime, formatDay, formatMonthDay, parseDate } from "@/lib/dates";
 import { parseEvents } from "@/lib/events";
 import { formatAddress } from "@/lib/mailing";
+import { invoiceTitle, isInvoiceRow, requesterNameOf } from "@/lib/invoice";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { MailtoLink } from "@/components/MailtoLink";
 import { PostButton } from "@/components/PostButton";
@@ -44,6 +45,9 @@ export default async function RequestPage(props: PageProps<"/requests/[id]">) {
   // The PDF link serves the authorized packet only once AP has it (see the pdf route).
   const authorizedShown = authorizedSending(row) === "sent";
   const mailTo = row.check_delivery === "mail" ? rowAddress(row) : "";
+  // An invoice's payee is the vendor: the PTA pays it rather than mailing the requester a check.
+  const invoice = isInvoiceRow(row);
+  const payVendor = `The PTA will pay ${row.payee_name} ${money(row.reimbursement_claimed)}.`;
   return (
     <div className="space-y-6">
       <div>
@@ -55,6 +59,7 @@ export default async function RequestPage(props: PageProps<"/requests/[id]">) {
           <StatusBadge status={row.status} />
         </div>
         <p className="text-neutral-600">{row.purpose}</p>
+        {invoice && <p className="text-sm text-neutral-500">{invoiceTitle(row.payee_name)}</p>}
       </div>
 
       {sending && <AwaitingChair row={row} sending={sending} resent={query.resent === "1"} problem={resendProblem} />}
@@ -75,7 +80,7 @@ export default async function RequestPage(props: PageProps<"/requests/[id]">) {
             {toAp === "sending"
               ? `It's on its way to the PTA's accounts payable team, and you'll get a copy by email once they have it. If it hasn't come by tomorrow, ask the PTA at ${config.apEmail}.`
               : "It went to the PTA's accounts payable team."}
-            {query.sent === "ap" ? " Sent again just now, with a copy to you by email." : ""} The PTA&apos;s bank will mail your check to {mailTo}.
+            {query.sent === "ap" ? " Sent again just now, with a copy to you by email." : ""} {invoice ? payVendor : `The PTA's bank will mail your check to ${mailTo}.`}
           </p>
         </div>
       ) : null}
@@ -92,8 +97,8 @@ export default async function RequestPage(props: PageProps<"/requests/[id]">) {
             <>
               <div className="font-medium">Payment set up</div>
               <p className="mt-1">
-                The PTA set up the payment with its bank{row.check_date ? ` on ${formatDay(row.check_date)}` : ""}. You&apos;ll get an email once the bank has mailed your
-                check to {mailTo}.
+                The PTA set up the payment with its bank{row.check_date ? ` on ${formatDay(row.check_date)}` : ""}.{" "}
+                {invoice ? `You'll get an email once the bank has paid ${row.payee_name}.` : `You'll get an email once the bank has mailed your check to ${mailTo}.`}
               </p>
             </>
           ) : (
@@ -111,7 +116,16 @@ export default async function RequestPage(props: PageProps<"/requests/[id]">) {
         <div className="rounded-md border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">
           <div className="font-medium">Paid</div>
           {(row.paid_date || row.check_number) && (
-            <p className="mt-1">{paidLine({ how: paidHow(row), checkNumber: row.check_number, paidDate: row.paid_date, address: mailTo || undefined })}</p>
+            <p className="mt-1">
+              {paidLine({
+                how: paidHow(row),
+                checkNumber: row.check_number,
+                paidDate: row.paid_date,
+                address: mailTo || undefined,
+                amount: invoice ? money(row.reimbursement_claimed) : undefined,
+                invoice: invoice ? { vendorName: row.payee_name, invoiceNumber: row.invoice_number } : undefined,
+              })}
+            </p>
           )}
         </div>
       )}
@@ -119,13 +133,26 @@ export default async function RequestPage(props: PageProps<"/requests/[id]">) {
       <dl className="card grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
         <Row label="Submitted" value={formatDateTime(new Date(row.submitted_at))} />
         {versionOf(row) > 1 ? <Row label="Version" value={`${versionOf(row)}, signed again after it was sent back`} /> : null}
-        <Row label="Name" value={row.payee_name} />
+        <Row label="Name" value={requesterNameOf(row)} />
         <Row label="PTA position" value={row.pta_position} />
-        <Row label="Check" value={checkDelivery(row)} />
-        <Row label="Line items" value={`${row.line_count}, ${row.receipt_count} receipt${row.receipt_count === 1 ? "" : "s"}`} />
-        <Row label="Total expense" value={money(row.total_expense)} />
-        {parseMoney(row.donation_to_pta) ? <Row label="Donated to PTA" value={money(row.donation_to_pta)} /> : null}
-        <Row label="Reimbursement claimed" value={money(row.reimbursement_claimed)} />
+        {invoice ? (
+          <>
+            <Row label="Vendor" value={`${row.payee_name}, ${rowAddress(row)}`} />
+            <Row label="Invoice number" value={row.invoice_number || "None given"} />
+            {row.due_date ? <Row label="Due" value={row.status === "Paid" ? formatDay(row.due_date) : dueLabel(row.due_date)} /> : null}
+            <Row label="Payment" value="Invoice, by bill pay or ACH" />
+            <Row label="Invoice files" value={String(row.receipt_count)} />
+            <Row label="Amount to pay" value={money(row.reimbursement_claimed)} />
+          </>
+        ) : (
+          <>
+            <Row label="Check" value={checkDelivery(row)} />
+            <Row label="Line items" value={`${row.line_count}, ${row.receipt_count} receipt${row.receipt_count === 1 ? "" : "s"}`} />
+            <Row label="Total expense" value={money(row.total_expense)} />
+            {parseMoney(row.donation_to_pta) ? <Row label="Donated to PTA" value={money(row.donation_to_pta)} /> : null}
+            <Row label="Reimbursement claimed" value={money(row.reimbursement_claimed)} />
+          </>
+        )}
         {row.funding ? <Row label="Paid from" value={row.funding} /> : null}
         {row.event ? <Row label="Event" value={row.event} /> : null}
         {chairLine(row) ? <Row label="Budget Steward" value={chairLine(row)!} /> : null}
@@ -292,8 +319,8 @@ function AwaitingSigners({ row, sending, resent, problem }: { row: RequestRow; s
       {reached.length > 0 ? (
         <p>
           The signing email went to {reached.length} check signer{reached.length === 1 ? "" : "s"}
-          {sentAt ? ` on ${formatDateTime(sentAt)}` : ""}. Once {one ? "one more signs" : "two of them sign"}, it goes to the PTA by itself and the PTA&apos;s bank mails
-          your check to {rowAddress(row)}.
+          {sentAt ? ` on ${formatDateTime(sentAt)}` : ""}. Once {one ? "one more signs" : "two of them sign"}, it goes to the PTA by itself and{" "}
+          {isInvoiceRow(row) ? `the PTA pays ${row.payee_name}.` : `the PTA's bank mails your check to ${rowAddress(row)}.`}
         </p>
       ) : (
         <p>The email to the check signers didn&apos;t go through.</p>

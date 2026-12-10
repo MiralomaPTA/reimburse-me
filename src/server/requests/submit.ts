@@ -2,9 +2,9 @@ import type { Adapters, RequestRow, StipendRow, UserRecord } from "@/server/adap
 import type { ApprovedSession } from "@/server/auth/session";
 import { requesterSentToChairEmail, requesterSentToSignersEmail, type SubmissionEmailInput } from "@/server/email/templates";
 import { buildPacket } from "@/server/pdf/build-packet";
-import { CONSENT_TEXT, type Packet } from "@/server/pdf/types";
+import { consentText, type Packet } from "@/server/pdf/types";
 import { sendChairRequests } from "@/server/requests/chair";
-import { MAILING_REFUSED, MailingError, mailingRefusal, signersFor } from "@/server/requests/mailing";
+import { INVOICES_REFUSED, MAILING_REFUSED, MailingError, invoiceRefusal, mailingRefusal, signersFor } from "@/server/requests/mailing";
 import { loadReceiptFiles, type LoadedReceipt } from "@/server/requests/receipts";
 import { appendNotes, versionOf } from "@/server/requests/rows";
 import { sendPacketOn } from "@/server/requests/send-on";
@@ -14,6 +14,7 @@ import { reachedCells, sendToSigners, signerFlags } from "@/server/requests/sign
 import { packetName, requestFolder, saveStoredRequest, type StoredRequest } from "@/server/requests/stored";
 import { chairRouting, eventBudget, findEvent, parseEvents, type ChairRouting, type PtaEvent } from "@/lib/events";
 import { formatRequestId, requestIdPrefix } from "@/lib/fiscal-year";
+import { isInvoice, needsSigners } from "@/lib/invoice";
 import { moneyPlain } from "@/lib/money";
 import { fundingSplit, totals, type RequestInput, type SignatureInput } from "@/lib/request-schema";
 
@@ -39,7 +40,7 @@ export interface SubmitResult {
   funding: FundingOptions;
   /** Set when the request went to its event's chairs to sign before going on to AP: who the email reached, and who it didn't. */
   chair: { event: string; sentTo: string[]; notReached: string[] } | null;
-  /** Set when a mailed check went straight to the check signers: how many the email reached, and how many it didn't. */
+  /** Set when a mailed check or an invoice went straight to the check signers: how many the email reached, and how many it didn't. */
   signers: { reached: number; notReached: number } | null;
   /** false when the row was written but an email could not be sent. */
   emailed: boolean;
@@ -72,7 +73,7 @@ export interface CheckedSubmission {
   routing: ChairRouting;
   /** Goes to the event's chairs first. */
   toChair: boolean;
-  /** A mailed check with no chair step: goes to the check signers next. */
+  /** A mailed check or an invoice with no chair step: goes to the check signers next. */
   toSigners: boolean;
   /** The `funding` cell. */
   funding: string;
@@ -81,11 +82,11 @@ export interface CheckedSubmission {
 /**
  * The checks every signing makes, against the Sheet as it is now: the
  * receipts are the requester's own and unused, each line's stipend is one of
- * theirs, the event is on the Events tab's active list, and mailing is
- * switched on for the account (its Users row as read for this request, not
- * when the form opened). For a returned request signed again, `returned`
- * allows the receipts already in its folder, and the event it already names
- * even if that has been made inactive since.
+ * theirs, the event is on the Events tab's active list, and mailing or
+ * invoices are switched on for the account (its Users row as read for this
+ * request, not when the form opened). For a returned request signed again,
+ * `returned` allows the receipts already in its folder, and the event it
+ * already names even if that has been made inactive since.
  */
 export async function checkSubmission(
   input: Pick<SubmitInput, "request" | "session">,
@@ -121,9 +122,9 @@ export async function checkSubmission(
   const request: RequestInput = { ...input.request, event: event?.name ?? "" };
   const routing = chairRouting(event, session.email);
   const toChair = routing.step === "Waiting";
-  const mailed = request.checkDelivery === "mail";
-  if (mailed && mailingRefusal(session.user)) throw new MailingError(MAILING_REFUSED);
-  return { request, receiptFiles, stipendRows, rows, event, routing, toChair, toSigners: mailed && !toChair, funding };
+  if (request.checkDelivery === "mail" && mailingRefusal(session.user)) throw new MailingError(MAILING_REFUSED);
+  if (isInvoice(request) && invoiceRefusal(session.user)) throw new MailingError(INVOICES_REFUSED);
+  return { request, receiptFiles, stipendRows, rows, event, routing, toChair, toSigners: needsSigners(request) && !toChair, funding };
 }
 
 /** The packet as the requester signs it, for one version of one request. */
@@ -143,7 +144,7 @@ export function buildSignedPacket(input: SubmitInput, checked: CheckedSubmission
       signedInAt: new Date(session.signedInAt),
       ip: input.ip,
       userAgent: input.userAgent,
-      consentText: CONSENT_TEXT,
+      consentText: consentText(checked.request),
     },
   });
 }
@@ -162,14 +163,25 @@ type RequestCell =
   | "donation_to_pta"
   | "reimbursement_claimed"
   | "funding"
-  | "event";
+  | "event"
+  | "kind"
+  | "requester_name"
+  | "vendor_email"
+  | "invoice_number"
+  | "due_date"
+  | "requester_note";
 
-/** The row's cells that describe the request as signed. */
+/**
+ * The row's cells that describe the request as signed. On an invoice the
+ * payee is the vendor, so `payee_name` is the vendor's name (Phase 3's
+ * QuickBooks bills take the supplier from it) and `requester_name` the requester's.
+ */
 export function requestCells(checked: CheckedSubmission): Pick<RequestRow, RequestCell> {
   const { request } = checked;
   const t = totals(request);
+  const invoice = isInvoice(request);
   return {
-    payee_name: request.payeeName,
+    payee_name: invoice ? request.vendorName : request.payeeName,
     pta_position: request.ptaPosition,
     phone: request.phone,
     check_delivery: request.checkDelivery,
@@ -184,6 +196,12 @@ export function requestCells(checked: CheckedSubmission): Pick<RequestRow, Reque
     reimbursement_claimed: moneyPlain(t.reimbursementCents),
     funding: checked.funding,
     event: request.event,
+    kind: invoice ? "invoice" : "",
+    requester_name: invoice ? request.payeeName : "",
+    vendor_email: request.vendorEmail,
+    invoice_number: request.invoiceNumber,
+    due_date: request.dueDate,
+    requester_note: request.requesterNote,
   };
 }
 

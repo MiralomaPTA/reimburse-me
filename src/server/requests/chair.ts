@@ -17,14 +17,15 @@ import { formatDateTime, formatMonthDay, parseDate } from "@/lib/dates";
 import { eventBudget, findEvent, parseEvents, type EventBudget, type PtaEvent } from "@/lib/events";
 import { parseMoney } from "@/lib/money";
 import type { RequestInput, SignatureInput } from "@/lib/request-schema";
+import { isInvoice, isInvoiceRow, needsSigners, requesterNameOf, rowNeedsSigners } from "@/lib/invoice";
 
 /**
  * The event chair's step. A request for an event goes to its chairs before it
  * goes on to AP; each chair gets their own link, good for one version of one
  * request. Any one of them signs the form's VP/Chairman line, which makes a
  * co-signed copy of the packet, and that copy goes on to AP the way every
- * packet does (see config.sendPacketsTo), or, for a mailed check, to the
- * PTA's check signers (see signers.ts).
+ * packet does (see config.sendPacketsTo), or, for a mailed check or an
+ * invoice, to the PTA's check signers (see signers.ts).
  */
 
 /** The page a chair's link opens. */
@@ -167,7 +168,7 @@ export function chairStateMessage(state: Exclude<ChairLinkState, { kind: "ready"
       if (state.row.chair_step === "Sent back") {
         const at = parseDate(state.row.returned_at);
         return (
-          `This request was sent back to ${state.row.payee_name || "the requester"}${state.row.returned_by ? ` by ${state.row.returned_by}` : ""}${at ? ` on ${formatMonthDay(at)}` : ""}, ` +
+          `This request was sent back to ${requesterNameOf(state.row) || "the requester"}${state.row.returned_by ? ` by ${state.row.returned_by}` : ""}${at ? ` on ${formatMonthDay(at)}` : ""}, ` +
           "so there's nothing to sign. If they fix it and sign it again, it comes back for a Budget Steward to sign, with a new email."
         );
       }
@@ -195,15 +196,15 @@ export interface ChairSignResult {
   emailed: boolean;
   /** false when the chair's own copy didn't go out. */
   chairCopied: boolean;
-  /** A mailed check: it went to the check signers, not on to AP. */
+  /** A mailed check or an invoice: it went to the check signers, not on to AP. */
   mailed: boolean;
 }
 
 /**
  * Signs as chair: stamps the chair's signature on a copy of the requester's
  * packet, saves it beside the original, marks the request Submitted, and
- * sends the co-signed packet on. A mailed check becomes "Awaiting signers"
- * instead, and the co-signed packet goes to the check signers. Everything up
+ * sends the co-signed packet on. A mailed check or an invoice becomes
+ * "Awaiting signers" instead, and the co-signed packet goes to the check signers. Everything up
  * to the status change runs under the row's lock, so a co-chair signing at
  * the same moment is refused rather than sending AP a second packet. Email
  * trouble after that is noted on the row, never retried.
@@ -214,12 +215,14 @@ export async function signAsChair(input: ChairSignInput, adapters: Adapters): Pr
   if (state.kind !== "ready") throw new ChairError(chairStateMessage(state));
   const { link, stored, rows } = state;
   const { request_id: requestId, event } = state.row;
-  const mailed = stored.request.checkDelivery === "mail";
+  // A mailed check or an invoice: the check signers sign next.
+  const mailed = needsSigners(stored.request);
   // As submit checks: the check signers must be able to finish, or it would wait for signatures that can't come.
   // Not whether mailing is switched on for the account: a request already on its way to the signers carries on.
   if (mailed && !signersCanFinish(state.row.requester_email)) {
     console.error(`[chair] not co-signing ${requestId}: it's a mailed check, and CHECK_SIGNERS or BILL_PAY_ACCOUNTS can't take it`);
-    throw new ChairError(`This request's check is to be mailed, and the PTA's check signing isn't set up to approve it right now. Please let the PTA know at ${config.apEmail}; you can sign once that's fixed.`);
+    const what = isInvoice(stored.request) ? "This request is to pay an invoice" : "This request's check is to be mailed";
+    throw new ChairError(`${what}, and the PTA's check signing isn't set up to approve it right now. Please let the PTA know at ${config.apEmail}; you can sign once that's fixed.`);
   }
   const signedAt = new Date();
 
@@ -242,18 +245,18 @@ export async function signAsChair(input: ChairSignInput, adapters: Adapters): Pr
       version: versionOf(row),
       chairLine: stored.packet.chairLine,
       event,
-      payeeName: row.payee_name,
+      payeeName: requesterNameOf(row),
       name: input.name,
       signature: toPacketSignature(input.signature),
       signedAt,
       chairEmail: link.email,
       linkSentAt: parseDate(row.chair_sent_at),
-      consentText: chairConsentText(event),
+      consentText: chairConsentText(event, isInvoice(stored.request)),
       note: input.note,
     });
     const filename = cosignedName(requestId, versionOf(row));
     const saved = await files.putFile({ name: filename, mimeType: "application/pdf", bytes: packet.bytes, folderPath: requestFolder(row) });
-    // A mailed check goes to the check signers next; it reaches AP only with their FO10.
+    // A mailed check or an invoice goes to the check signers next; it reaches AP only with their FO10.
     const patch: Partial<RequestRow> = {
       ...(mailed
         ? { status: "Awaiting signers", signers_step: "Waiting", signers_sent_to: signersFor(row.requester_email).join(", "), signers_sent_at: signedAt.toISOString() }
@@ -322,7 +325,15 @@ export async function signAsChair(input: ChairSignInput, adapters: Adapters): Pr
   }
   let chairCopied = true;
   try {
-    const mail = chairSignedEmail({ requestId, version: versionOf(row), event, payeeName: row.payee_name, sha256: packet.sha256, mailed });
+    const mail = chairSignedEmail({
+      requestId,
+      version: versionOf(row),
+      event,
+      payeeName: requesterNameOf(row),
+      sha256: packet.sha256,
+      mailed,
+      vendorName: isInvoice(stored.request) ? stored.request.vendorName : undefined,
+    });
     await mailer.send({ to: [link.email], subject: mail.subject, text: mail.text, attachments: [attachment] });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -355,7 +366,7 @@ export async function sendBackAsChair(input: ChairSendBackInput, adapters: Pick<
   if (checked.kind !== "open") throw new ChairError(chairStateMessage(checked));
   const { link } = checked;
   const note = input.note.trim();
-  if (!note) throw new ChairError(`Say what needs to change, so ${checked.row.payee_name || "the requester"} can fix it.`);
+  if (!note) throw new ChairError(`Say what needs to change, so ${requesterNameOf(checked.row) || "the requester"} can fix it.`);
   const chair = lowerEmail(link.email);
   const now = new Date();
 
@@ -375,12 +386,13 @@ export async function sendBackAsChair(input: ChairSendBackInput, adapters: Pick<
       requestId: row.request_id,
       version: versionOf(row),
       event: row.event,
-      payeeName: row.payee_name,
+      payeeName: requesterNameOf(row),
       amountCents: parseMoney(row.reimbursement_claimed) ?? 0,
       chairEmail: chair,
       note,
       linkBase: input.linkBase,
-      mailed: row.check_delivery === "mail",
+      mailed: rowNeedsSigners(row),
+      invoice: isInvoiceRow(row),
     });
     await mailer.send({ to: [row.requester_email], replyTo: chair, subject: mail.subject, text: mail.text });
     return { emailed: true };

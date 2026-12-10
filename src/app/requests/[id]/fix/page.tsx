@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import { getAdapters } from "@/server/adapters";
 import { requireApprovedSession } from "@/server/auth/session";
 import { config } from "@/server/config";
-import { mailingOffered } from "@/server/requests/mailing";
+import { invoicesOffered, mailingOffered } from "@/server/requests/mailing";
 import { fixProblem, returnedBy } from "@/server/requests/resubmit";
 import { versionOf } from "@/server/requests/rows";
 import { currentFunding, fundingAsOf, parseGrades } from "@/server/requests/stipends";
 import { loadStoredRequest } from "@/server/requests/stored";
 import { findEvent, parseEvents, toFormEvent } from "@/lib/events";
+import { invoiceRowCells, isInvoiceRow } from "@/lib/invoice";
 import { gradeLabel } from "@/lib/pta-position";
 import { NewRequestForm, type Requester } from "@/components/NewRequestForm";
 
@@ -36,15 +37,19 @@ export default async function FixRequestPage(props: PageProps<"/requests/[id]/fi
     );
   }
 
-  const [stored, by, funding, eventRows] = await Promise.all([
+  const invoice = isInvoiceRow(row);
+  const [stored, by, funding, eventRows, rows] = await Promise.all([
     loadStoredRequest(files, row.request_file_id),
     returnedBy(row, signatures),
     // As of the request's own fiscal year, which it counts toward even when fixed after June 30.
     currentFunding(session.user, fundingAsOf(row.request_id, new Date())),
     events.list(),
+    // Only an invoice warns about another request for the same one.
+    invoice ? log.listByEmail(session.email) : Promise.resolve([]),
   ]);
-  // Read from the account's Users row now; the server checks it again when the requester signs.
+  // Read from the account's Users row now; the server checks them again when the requester signs.
   const mailing = mailingOffered(session.user);
+  const invoices = invoicesOffered(session.user);
   const requester: Requester = { teacher: session.user.role === "teacher", grade: gradeLabel(parseGrades(session.user.grade)) };
   return (
     <NewRequestForm
@@ -52,6 +57,8 @@ export default async function FixRequestPage(props: PageProps<"/requests/[id]/fi
       apEmail={config.apEmail}
       sendPacketsTo={config.sendPacketsTo}
       mailing={mailing}
+      invoices={invoices}
+      ownInvoices={invoiceRowCells(rows)}
       profile={null}
       requester={requester}
       funding={funding}

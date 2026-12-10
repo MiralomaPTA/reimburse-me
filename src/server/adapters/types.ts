@@ -68,12 +68,15 @@ export interface RequestRow {
   payee_name: string;
   pta_position: string;
   phone: string;
-  /** "mail": sent by the bank's bill pay once two check signers sign its FO10 (and on rows from before pickup replaced mailing). */
-  check_delivery: "pickup" | "mailbox" | "mail";
   /**
-   * Only filled on "mail" rows, for display: the street address, and the city,
-   * state and ZIP. The FO10 and AP go by the request's JSON, never these, since
-   * the Sheet can be edited.
+   * "mail": sent by the bank's bill pay once two check signers sign its FO10
+   * (and on rows from before pickup replaced mailing). Blank on an invoice.
+   */
+  check_delivery: "pickup" | "mailbox" | "mail" | "";
+  /**
+   * Only filled on "mail" rows and invoices, for display: the street address,
+   * and the city, state and ZIP, of the requester or the vendor. The FO10 and
+   * AP go by the request's JSON, never these, since the Sheet can be edited.
    */
   address: string;
   city_zip: string;
@@ -176,6 +179,20 @@ export interface RequestRow {
   check_date: string;
   check_written_by: string;
   paid_by: string;
+  /**
+   * "invoice" for a vendor's invoice the PTA pays, blank for a reimbursement.
+   * On an invoice, `payee_name`, `phone`, `address` and `city_zip` are the
+   * vendor's, `pta_position` is still the requester's, and `requester_name`
+   * holds the requester's name. The rest are an invoice's own, blank otherwise.
+   */
+  kind: "" | "invoice";
+  requester_name: string;
+  vendor_email: string;
+  invoice_number: string;
+  /** YYYY-MM-DD. */
+  due_date: string;
+  /** The requester's note for the check signers and AP, which goes on neither form. */
+  requester_note: string;
 }
 
 export const REQUEST_COLUMNS: (keyof RequestRow)[] = [
@@ -247,6 +264,12 @@ export const REQUEST_COLUMNS: (keyof RequestRow)[] = [
   "check_date",
   "check_written_by",
   "paid_by",
+  "kind",
+  "requester_name",
+  "vendor_email",
+  "invoice_number",
+  "due_date",
+  "requester_note",
 ];
 
 export interface RequestLog {
@@ -331,6 +354,11 @@ export interface UserRecord {
    * "everyone"). Set by the admin in the Sheet.
    */
   mailed_checks: string;
+  /**
+   * Whether this account is offered "A vendor, for an invoice": "yes", "no",
+   * or blank to follow INVOICE_PAYMENTS, the same way as `mailed_checks`.
+   */
+  invoice_payments: string;
 }
 
 export const USER_COLUMNS: (keyof UserRecord)[] = [
@@ -346,6 +374,7 @@ export const USER_COLUMNS: (keyof UserRecord)[] = [
   "grade",
   "stipend",
   "mailed_checks",
+  "invoice_payments",
 ];
 
 export interface UserDirectory {

@@ -33,6 +33,11 @@ export const CSV_COLUMNS = [
   "approved_by",
   "paid_by",
   "pdf_sha256",
+  // An invoice's: its vendor is payee_name; check_delivery is blank.
+  "kind",
+  "requester_name",
+  "invoice_number",
+  "due_date",
 ] as const;
 
 /**

@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFEmbeddedPage, type PDFFont, type PDFPage } from "pdf-lib";
 import { moneyPlain } from "@/lib/money";
-import { CHECK_DELIVERY_LABEL, totals, type RequestInput } from "@/lib/request-schema";
+import { paymentLabel, totals, type RequestInput } from "@/lib/request-schema";
 import { drawEventLabel } from "@/server/pdf/chair-line";
 import type { TemplateRect } from "@/server/pdf/fill-form";
 import { fitFontSize, winAnsi, wrap } from "@/server/pdf/text";
@@ -83,7 +83,7 @@ class FormWriter {
     this.page.drawText("List Expenditures:", { x: LEFT, y: LIST_LABEL_BASELINE, size: SIZE, font: this.fonts.bold });
   }
 
-  /** "Expenditure was for: <purpose>" with the check-delivery note, which is not on the PTA form, to its right. */
+  /** "Expenditure was for: <purpose>" with the check-delivery or invoice note, which is not on the PTA form, to its right. */
   private purposeLine() {
     const { helv, bold } = this.fonts;
     const label = "Expenditure was for:";
@@ -93,7 +93,7 @@ class FormWriter {
     const size = fitFontSize(helv, purpose, PURPOSE_RIGHT - textX - 2, SIZE, 7);
     this.page.drawText(purpose, { x: textX, y: PURPOSE_BASELINE, size, font: helv });
     this.rule(textX - 2, PURPOSE_RIGHT, PURPOSE_BASELINE - 4);
-    this.page.drawText(winAnsi(`Check: ${CHECK_DELIVERY_LABEL[this.request.checkDelivery]}`), {
+    this.page.drawText(winAnsi(paymentLabel(this.request)), {
       x: CHECK_NOTE_X,
       y: PURPOSE_BASELINE,
       size: 7.5,
@@ -109,7 +109,8 @@ class FormWriter {
     const { helv, bold } = this.fonts;
     const title = "PAYMENT AUTHORIZATION/REQUEST FOR REIMBURSEMENT (continued)";
     this.page.drawText(title, { x: (PAGE_WIDTH - bold.widthOfTextAtSize(title, 11)) / 2, y: 745, size: 11, font: bold });
-    const context = winAnsi(`Name of Payee: ${this.request.payeeName}    Expenditure was for: ${this.request.purpose}`);
+    const payee = this.request.kind === "invoice" ? this.request.vendorName : this.request.payeeName;
+    const context = winAnsi(`Name of Payee: ${payee}    Expenditure was for: ${this.request.purpose}`);
     this.page.drawText(context, { x: (PAGE_WIDTH - helv.widthOfTextAtSize(context, 9)) / 2, y: 728, size: 9, font: helv, color: rgb(0.25, 0.25, 0.25) });
     this.top = CONTINUED_SLOT_TOP;
   }

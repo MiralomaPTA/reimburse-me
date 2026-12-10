@@ -3,12 +3,42 @@ import { formatDateTime, formatDay, formatMonthDay, parseDate } from "@/lib/date
 import { formatMoney } from "@/lib/money";
 import type { EventBudget } from "@/lib/events";
 import { formatAddress } from "@/lib/mailing";
+import { formatIsoDate } from "@/lib/dates";
+import { invoiceLine, isInvoice, isOverdue } from "@/lib/invoice";
 import { CHECK_DELIVERY_LABEL, totals, type RequestInput } from "@/lib/request-schema";
 import type { StipendStatus } from "@/server/requests/stipends";
 import type { ReturnAnswered } from "@/server/requests/stored";
 
 /** "FY27-042", or "FY27-042, version 2" once it has been re-signed. */
 const idLabel = (requestId: string, version: number) => (version > 1 ? `${requestId}, version ${version}` : requestId);
+
+/** "reimbursement request", or "invoice payment request" for an invoice. */
+const requestNoun = (request: Pick<RequestInput, "kind">) => (isInvoice(request) ? "invoice payment request" : "reimbursement request");
+
+/** "Dec 18, 2026", with " (overdue)" once it has passed; blank without a due date. */
+export function dueLabel(dueDate: string, today = formatIsoDate(new Date())): string {
+  if (!String(dueDate ?? "").trim()) return "";
+  return `${formatDay(dueDate)}${isOverdue(dueDate, today) ? " (overdue)" : ""}`;
+}
+
+/** What AP must keep to before paying a vendor, in every email that can lead to an invoice's payment. */
+export const PAY_ONLY_VENDOR =
+  "Pay only the vendor and amount on the signed FO10. Before paying a vendor by ACH for the first time, or to bank details that have changed, confirm them by phone at a number you look up yourself.";
+
+/** An invoice's own lines: the vendor, the invoice and the requester's note (`note` false leaves the note out, for the Budget Steward). */
+function invoiceLines(request: RequestInput, note = true): string[] {
+  const due = dueLabel(request.dueDate);
+  return [
+    `Vendor: ${request.vendorName}`,
+    `Vendor address: ${formatAddress(request)}`,
+    `Vendor phone: ${request.phone}`,
+    ...(request.vendorEmail ? [`Vendor email: ${request.vendorEmail}`] : []),
+    `Invoice number: ${request.invoiceNumber || "none given"}`,
+    ...(due ? [`Due: ${due}`] : []),
+    "Payment: invoice, by bill pay or ACH, with an FO10",
+    ...(note && request.requesterNote ? [`Requester's note for the PTA: ${request.requesterNote}`] : []),
+  ];
+}
 
 /**
  * The return a version answers, as the event chair may see it. A chair's own
@@ -95,9 +125,10 @@ export interface ChairSignature {
   requesterSha256: string;
 }
 
-function summary(input: SubmissionEmailInput): string[] {
+function summary(input: SubmissionEmailInput, opts: { note?: boolean } = {}): string[] {
   const { request, requestId, requesterEmail, submittedAt, sha256, chair } = input;
   const t = totals(request);
+  const invoice = isInvoice(request);
   const lines = [
     `Request: ${requestId}${input.version > 1 ? ` (version ${input.version})` : ""}`,
     `From: ${request.payeeName} <${requesterEmail}>, ${request.ptaPosition}`,
@@ -107,8 +138,9 @@ function summary(input: SubmissionEmailInput): string[] {
     ...(request.event ? [`Event: ${request.event}`] : []),
     ...(chair ? [`Signed by the ${chair.event} Budget Steward: ${chair.name} <${chair.email}>, ${formatDateTime(chair.signedAt)}`] : []),
     ...(chair?.note ? [`Budget Steward's note: ${chair.note}`] : []),
-    `Check: ${CHECK_DELIVERY_LABEL[request.checkDelivery]}`,
-    `Phone: ${request.phone}`,
+    ...(invoice || !request.checkDelivery
+      ? invoiceLines(request, opts.note ?? true)
+      : [`Check: ${CHECK_DELIVERY_LABEL[request.checkDelivery]}`, `Phone: ${request.phone}`]),
     "",
     "Line items:",
     ...request.items.map((item, i) => {
@@ -118,10 +150,13 @@ function summary(input: SubmissionEmailInput): string[] {
       return `  ${i + 1}. ${item.description} - ${formatMoney(item.amountCents)} (${receipts}${from})`;
     }),
     "",
-    `Total expense: ${formatMoney(t.totalCents)}`,
   ];
-  if (t.donationCents > 0) lines.push(`Donated to PTA: ${formatMoney(t.donationCents)}`);
-  lines.push(`Reimbursement claimed: ${formatMoney(t.reimbursementCents)}`);
+  if (invoice) lines.push(`Amount to pay: ${formatMoney(t.reimbursementCents)}`);
+  else {
+    lines.push(`Total expense: ${formatMoney(t.totalCents)}`);
+    if (t.donationCents > 0) lines.push(`Donated to PTA: ${formatMoney(t.donationCents)}`);
+    lines.push(`Reimbursement claimed: ${formatMoney(t.reimbursementCents)}`);
+  }
   lines.push(...fundingLines(input.funding));
   if (input.signers) {
     lines.push("", `Authorized PDF attached: the FO10 signed by two check signers, then the request and receipts they authorized. SHA-256: ${sha256}`);
@@ -216,6 +251,9 @@ function chairWho(event: string, chairs: string[]): string {
 
 /** What happens once the chair signs, in the requester's terms. */
 function afterChairSigns(request: RequestInput): string {
+  if (isInvoice(request)) {
+    return `Once they sign, it goes to two of the PTA's check signers to approve the payment, then to the PTA's accounts payable team by itself, and you'll get a copy. Then the PTA pays ${request.vendorName} ${formatMoney(totals(request).reimbursementCents)}.`;
+  }
   if (request.checkDelivery === "mail") {
     return `Once they sign, it goes to two of the PTA's check signers to approve the payment, then to the PTA's accounts payable team by itself, and you'll get a copy. The PTA's bank then mails your check to ${formatAddress(request)}.`;
   }
@@ -240,7 +278,7 @@ export function requesterSentToChairEmail(input: SubmissionEmailInput, chairs: s
   const failed =
     notReached.length > 0 ? [`The email to ${notReached.join(", ")} didn't go through. Use "Resend to the Budget Steward" on your request page to try again: ${page}`] : [];
   return {
-    subject: `Your PTA reimbursement request ${idLabel(input.requestId, input.version)} (${formatMoney(t.reimbursementCents)}) is with the ${event} Budget Steward`,
+    subject: `Your PTA ${requestNoun(input.request)} ${idLabel(input.requestId, input.version)} (${formatMoney(t.reimbursementCents)}) is with the ${event} Budget Steward`,
     text: [
       reached,
       ...failed,
@@ -290,10 +328,16 @@ export function chairRequestEmail(input: ChairRequestEmailInput): { subject: str
   const { request } = input;
   const t = totals(request);
   const event = request.event;
+  const invoice = isInvoice(request);
+  const what = invoice ? `${event} invoice from ${request.vendorName}` : `${event} reimbursement for ${request.payeeName}`;
+  const asked = invoice
+    ? `${request.payeeName} asked the PTA to pay an invoice from ${request.vendorName}, ${formatMoney(t.reimbursementCents)}, for ${event}.`
+    : `${request.payeeName} asked the PTA to reimburse ${formatMoney(t.reimbursementCents)} of ${event} expenses.`;
+  const onward = invoice ? "It goes on to the PTA's check signers once you sign." : "It goes on to the PTA for payment once you sign.";
   return {
-    subject: `${input.reminder ? "Reminder: please" : "Please"} sign: ${event} reimbursement for ${request.payeeName}, ${formatMoney(t.reimbursementCents)} (${idLabel(input.requestId, input.version)})`,
+    subject: `${input.reminder ? "Reminder: please" : "Please"} sign: ${what}, ${formatMoney(t.reimbursementCents)} (${idLabel(input.requestId, input.version)})`,
     text: [
-      `${request.payeeName} asked the PTA to reimburse ${formatMoney(t.reimbursementCents)} of ${event} expenses. As ${input.chairCount > 1 ? "a" : "the"} ${event} Budget Steward, please check the request and sign it on the form's VP/Chairman line. It goes on to the PTA for payment once you sign.`,
+      `${asked} As ${input.chairCount > 1 ? "a" : "the"} ${event} Budget Steward, please check the request and sign it on the form's VP/Chairman line. ${onward}`,
       ...(input.version > 1
         ? [`This is version ${input.version}: the request was sent back, and ${request.payeeName} changed it and signed it again. Links from earlier emails about it no longer work.`]
         : []),
@@ -306,20 +350,26 @@ export function chairRequestEmail(input: ChairRequestEmailInput): { subject: str
       `If something isn't right, don't sign. Send it back from the same page with a note saying what needs to change; ${request.payeeName} gets the note and can fix it. Please don't forward or reply to this email, which holds your link. A reply goes to the PTA.`,
       `New to this? ${input.linkBase}/help/chairs explains it.`,
       "",
-      ...summary({ ...input, answers: answersForChair(input.answers), funding: [] }),
+      // The requester's note is for the check signers and AP.
+      ...summary({ ...input, answers: answersForChair(input.answers), funding: [] }, { note: false }),
     ].join("\n"),
   };
 }
 
 /** To the chair who signed: done, with the co-signed packet for their records. */
-export function chairSignedEmail(input: { requestId: string; version: number; event: string; payeeName: string; sha256: string; mailed?: boolean }): { subject: string; text: string } {
-  const next = input.mailed
+export function chairSignedEmail(input: { requestId: string; version: number; event: string; payeeName: string; sha256: string; mailed?: boolean; vendorName?: string }): {
+  subject: string;
+  text: string;
+} {
+  const next = input.vendorName
+    ? `It has gone to the PTA's check signers, who approve the payment before the PTA pays ${input.vendorName}.`
+    : input.mailed
     ? "It has gone to the PTA's check signers, who approve the payment before the PTA's bank mails the check."
     : config.sendPacketsTo === "ap"
       ? `It has gone to the PTA's accounts payable team (${config.apEmail}).`
       : `${input.payeeName} has been sent the co-signed PDF to send on to the PTA.`;
   return {
-    subject: `Signed: ${input.event} reimbursement for ${input.payeeName} (${idLabel(input.requestId, input.version)})`,
+    subject: `Signed: ${input.vendorName ? `${input.event} invoice from ${input.vendorName}` : `${input.event} reimbursement for ${input.payeeName}`} (${idLabel(input.requestId, input.version)})`,
     text: [
       `Thanks for signing request ${idLabel(input.requestId, input.version)} as the ${input.event} Budget Steward. ${next}`,
       "",
@@ -383,13 +433,18 @@ export function requesterSentToSignersEmail(input: SubmissionEmailInput, notReac
     : notReached.length > 0
       ? [`The email to ${notReached.length === 1 ? "one check signer" : `${notReached.length} check signers`} didn't go through; the others have it. If nobody signs in a few days, use "Resend to the check signers" on your request page: ${page}`]
       : [];
+  const then = isInvoice(input.request)
+    ? [`Two of them approve the payment. Then it goes to the PTA's accounts payable team (${config.apEmail}) by itself, and you'll get a copy. Then the PTA pays ${input.request.vendorName} ${formatMoney(t.reimbursementCents)}.`]
+    : [
+        `Two of them approve the payment. Then it goes to the PTA's accounts payable team (${config.apEmail}) by itself, and you'll get a copy. The PTA's bank then mails your check to ${formatAddress(input.request)}.`,
+        "Mailed checks take a few extra days.",
+      ];
   return {
-    subject: `Your PTA reimbursement request ${idLabel(input.requestId, input.version)} (${formatMoney(t.reimbursementCents)}) is with the PTA's check signers`,
+    subject: `Your PTA ${requestNoun(input.request)} ${idLabel(input.requestId, input.version)} (${formatMoney(t.reimbursementCents)}) is with the PTA's check signers`,
     text: [
       `Thanks, ${input.request.payeeName}. Your signed request went to the PTA's check signers.`,
       ...problem,
-      `Two of them approve the payment. Then it goes to the PTA's accounts payable team (${config.apEmail}) by itself, and you'll get a copy. The PTA's bank then mails your check to ${formatAddress(input.request)}.`,
-      "Mailed checks take a few extra days.",
+      ...then,
       "",
       ...summary(input),
       "",
@@ -426,14 +481,20 @@ export interface SignerRequestEmailInput {
 export function signerRequestEmail(input: SignerRequestEmailInput): { subject: string; text: string } {
   const { request, firstSigner } = input;
   const t = totals(request);
-  const what = `mailed check to ${request.payeeName}, ${formatMoney(t.reimbursementCents)} (${idLabel(input.requestId, input.version)})`;
+  const invoice = isInvoice(request);
+  const what = invoice
+    ? `invoice from ${request.vendorName}, ${formatMoney(t.reimbursementCents)} (${idLabel(input.requestId, input.version)})`
+    : `mailed check to ${request.payeeName}, ${formatMoney(t.reimbursementCents)} (${idLabel(input.requestId, input.version)})`;
   const ask = firstSigner ? "One more signature" : "Please authorize";
   const chair = input.chair && "skipped" in input.chair ? input.chair.skipped : null;
   return {
     subject: input.reminder ? `Reminder: ${ask.toLowerCase()}: ${what}` : `${ask}: ${what}`,
     text: [
-      `${request.payeeName} (${request.ptaPosition}) asked the PTA to reimburse ${formatMoney(t.reimbursementCents)} and chose to have the check mailed. ` +
-        "The PTA's bank mails it by bill pay, so two of the PTA's check signers authorize the payment first, by signing the Authorization for Payment via Electronic Services (FO10).",
+      invoice
+        ? `${request.payeeName} (${request.ptaPosition}) asked the PTA to pay ${invoiceLine(request).replace(/^Invoice/, "invoice")}, ${formatMoney(t.reimbursementCents)}. ` +
+          "The PTA pays it by bank bill pay or ACH, so two of the PTA's check signers authorize the payment first, by signing the Authorization for Payment via Electronic Services (FO10)."
+        : `${request.payeeName} (${request.ptaPosition}) asked the PTA to reimburse ${formatMoney(t.reimbursementCents)} and chose to have the check mailed. ` +
+          "The PTA's bank mails it by bill pay, so two of the PTA's check signers authorize the payment first, by signing the Authorization for Payment via Electronic Services (FO10).",
       firstSigner
         ? `${firstSigner.name} signed the first Authorized By line on ${formatDateTime(firstSigner.signedAt)}. One more signature is needed, from a check signer other than ${firstSigner.name}.`
         : "Any two check signers may sign. The first to sign confirms the Budget Account and the Payment Account.",
@@ -445,8 +506,9 @@ export function signerRequestEmail(input: SignerRequestEmailInput): { subject: s
       ...flagLines(input.flags),
       `Review and sign: ${input.link}`,
       "",
-      `Mail the check to: ${formatAddress(request)}`,
+      ...(invoice ? [`Pay: ${request.vendorName}, ${formatAddress(request)}`] : [`Mail the check to: ${formatAddress(request)}`]),
       `Payment amount: ${formatMoney(t.reimbursementCents)}`,
+      ...(invoice && request.dueDate ? [`Due: ${dueLabel(request.dueDate)}`] : []),
       `Budget Account: ${input.budgetAccount || "(blank: the first signer fills it in)"}`,
       `Payment Account: ${input.paymentAccount}`,
       "",
@@ -471,24 +533,27 @@ export function signerReceiptEmail(input: {
   mailingAddress: string;
   /** false when it didn't go onward: no other check signer was reached, or AP's email failed. */
   onward?: boolean;
+  /** An invoice: `payeeName` is the vendor, and `requesterName` who asked. */
+  invoice?: { requesterName: string };
 }): { subject: string; text: string } {
+  const asker = input.invoice ? input.invoice.requesterName : input.payeeName;
   const failed = input.onward === false;
   const next =
     input.slot === 1
       ? failed
-        ? `One more check signer signs next, but the email asking them didn't go through. ${input.payeeName} can resend it from their request page.`
+        ? `One more check signer signs next, but the email asking them didn't go through. ${asker} can resend it from their request page.`
         : "One more check signer signs next. Then it goes to the PTA's accounts payable team, who set up the payment."
       : failed
-        ? `That was the second signature, but the email to the PTA's accounts payable team didn't go through. ${input.payeeName} can send it again from their request page.`
+        ? `That was the second signature, but the email to the PTA's accounts payable team didn't go through. ${asker} can send it again from their request page.`
         : "That was the second signature. It has gone to the PTA's accounts payable team, who set up the payment.";
   return {
-    subject: `You signed: mailed check to ${input.payeeName}, ${formatMoney(input.amountCents)} (${idLabel(input.requestId, input.version)})`,
+    subject: `You signed: ${input.invoice ? `invoice from ${input.payeeName}` : `mailed check to ${input.payeeName}`}, ${formatMoney(input.amountCents)} (${idLabel(input.requestId, input.version)})`,
     text: [
       `You signed the ${input.slot === 1 ? "first" : "second"} Authorized By line of the FO10 for request ${idLabel(input.requestId, input.version)}, as ${input.name}.`,
       "",
-      `Pay to: ${input.payeeName}`,
+      `${input.invoice ? "Vendor" : "Pay to"}: ${input.payeeName}`,
       `Amount: ${formatMoney(input.amountCents)}`,
-      `Mail to: ${input.mailingAddress}`,
+      `${input.invoice ? "Address" : "Mail to"}: ${input.mailingAddress}`,
       "",
       next,
       `If this wasn't you, tell the PTA at ${config.apEmail} right away.`,
@@ -501,7 +566,32 @@ export function signerReceiptEmail(input: {
 /** To AP once two check signers have authorized a mailed check, with the authorized packet. Always sent, whatever SEND_PACKETS_TO says. */
 export function apAuthorizedEmail(input: SubmissionEmailInput & { signers: SignersAuthorization }): { subject: string; text: string } {
   const t = totals(input.request);
-  const { signers } = input;
+  const { signers, request } = input;
+  if (isInvoice(request)) {
+    const due = dueLabel(request.dueDate);
+    return {
+      subject: `Invoice payment ${idLabel(input.requestId, input.version)} - ${request.vendorName} - ${formatMoney(t.reimbursementCents)}${request.invoiceNumber ? ` - invoice ${request.invoiceNumber}` : ""}`,
+      text: [
+        `An invoice payment request was submitted through the portal by ${request.payeeName} and authorized for payment by bank bill pay or ACH by two of the PTA's check signers.`,
+        "",
+        `Pay: ${request.vendorName}, ${formatAddress(request)}`,
+        `Invoice number: ${request.invoiceNumber || "none given"}`,
+        ...(due ? [`Due: ${due}`] : []),
+        `Payment amount: ${formatMoney(t.reimbursementCents)}`,
+        `Authorized by ${signerNames(signers.signers)}`,
+        `Budget Account: ${signers.budgetAccount}`,
+        `Payment Account: ${signers.paymentAccount}`,
+        ...signers.signers.filter((s) => s.note).map((s) => `${s.name}'s note: ${s.note}`),
+        "",
+        ...flagLines(signers.flags),
+        PAY_ONLY_VENDOR,
+        "",
+        ...summary(input),
+        "",
+        `Open the portal: ${input.linkBase}/ap/${input.requestId}`,
+      ].join("\n"),
+    };
+  }
   return {
     subject: `Reimbursement request ${idLabel(input.requestId, input.version)} - ${input.request.payeeName} - ${formatMoney(t.reimbursementCents)} - mailed check`,
     text: [
@@ -527,6 +617,19 @@ export function apAuthorizedEmail(input: SubmissionEmailInput & { signers: Signe
 /** The requester's copy of the authorized packet. */
 export function requesterAuthorizedEmail(input: SubmissionEmailInput & { signers: SignersAuthorization }): { subject: string; text: string } {
   const t = totals(input.request);
+  if (isInvoice(input.request)) {
+    return {
+      subject: `Your PTA invoice payment request ${idLabel(input.requestId, input.version)} (${input.request.vendorName}, ${formatMoney(t.reimbursementCents)}) is approved`,
+      text: [
+        `${input.request.payeeName}, two of the PTA's check signers approved paying ${input.request.vendorName} ${formatMoney(t.reimbursementCents)}, and it went to the PTA's accounts payable team (${config.apEmail}).`,
+        `The PTA will pay ${input.request.vendorName}. The authorized request, with the signed FO10 in front, is attached for your records.`,
+        "",
+        ...summary(input),
+        "",
+        `See your requests: ${input.linkBase}/requests`,
+      ].join("\n"),
+    };
+  }
   return {
     subject: `Your PTA reimbursement request ${idLabel(input.requestId, input.version)} (${formatMoney(t.reimbursementCents)}) is approved for mailing`,
     text: [
@@ -548,13 +651,25 @@ export const fixLink = (linkBase: string, requestId: string) => `${linkBase}/req
  * signing it. Replies go to the chair: unlike the chair's own email, this one
  * holds no signing link, and the requester may want to ask them about it.
  */
-export function chairSentBackEmail(input: { requestId: string; version: number; event: string; payeeName: string; amountCents: number; chairEmail: string; note: string; linkBase: string; mailed: boolean }): {
+export function chairSentBackEmail(input: {
+  requestId: string;
+  version: number;
+  event: string;
+  payeeName: string;
+  amountCents: number;
+  chairEmail: string;
+  note: string;
+  linkBase: string;
+  /** Goes to the check signers next: a mailed check or an invoice. */
+  mailed: boolean;
+  invoice?: boolean;
+}): {
   subject: string;
   text: string;
 } {
   const next = input.mailed ? `the ${input.event} Budget Steward to sign, then to two of the PTA's check signers` : `the ${input.event} Budget Steward to sign`;
   return {
-    subject: `Sent back: your PTA reimbursement request ${idLabel(input.requestId, input.version)} (${formatMoney(input.amountCents)})`,
+    subject: `Sent back: your PTA ${input.invoice ? "invoice payment request" : "reimbursement request"} ${idLabel(input.requestId, input.version)} (${formatMoney(input.amountCents)})`,
     text: [
       `${input.payeeName}, ${input.chairEmail}, the ${input.event} Budget Steward, sent your request ${input.requestId} back instead of signing it.`,
       "",
@@ -570,13 +685,24 @@ export function chairSentBackEmail(input: { requestId: string; version: number; 
 }
 
 /** To the requester, with AP copied, when a check signer sends a mailed request back instead of signing it. */
-export function signerSentBackEmail(input: { requestId: string; version: number; payeeName: string; amountCents: number; signerName: string; signerEmail: string; note: string; linkBase: string; event: string }): {
+export function signerSentBackEmail(input: {
+  requestId: string;
+  version: number;
+  payeeName: string;
+  amountCents: number;
+  signerName: string;
+  signerEmail: string;
+  note: string;
+  linkBase: string;
+  event: string;
+  invoice?: boolean;
+}): {
   subject: string;
   text: string;
 } {
   const next = input.event ? `the ${input.event} Budget Steward and then two of the PTA's check signers` : "two of the PTA's check signers";
   return {
-    subject: `Sent back: your PTA reimbursement request ${idLabel(input.requestId, input.version)} (${formatMoney(input.amountCents)})`,
+    subject: `Sent back: your PTA ${input.invoice ? "invoice payment request" : "reimbursement request"} ${idLabel(input.requestId, input.version)} (${formatMoney(input.amountCents)})`,
     text: [
       `${input.payeeName}, ${input.signerName} (${input.signerEmail}), one of the PTA's check signers, sent your request ${input.requestId} back instead of authorizing the payment.`,
       "",
@@ -605,7 +731,9 @@ export function apReturnedEmail(input: {
   note: string;
   linkBase: string;
   chairEvent: string;
+  /** Goes to the check signers again: a mailed check or an invoice. */
   mailed: boolean;
+  invoice?: boolean;
   /** A check was written (or a bill pay payment set up) for this version: it won't be sent. */
   voided: boolean;
   /** Whether the request can be fixed and re-signed: one from before the portal kept its JSON can't, and the requester starts a new one. */
@@ -624,7 +752,7 @@ export function apReturnedEmail(input: {
         `Start one here: ${input.linkBase}/requests/new`,
       ];
   return {
-    subject: `Sent back: your PTA reimbursement request ${idLabel(input.requestId, input.version)} (${formatMoney(input.amountCents)})`,
+    subject: `Sent back: your PTA ${input.invoice ? "invoice payment request" : "reimbursement request"} ${idLabel(input.requestId, input.version)} (${formatMoney(input.amountCents)})`,
     text: [
       `${input.payeeName}, the PTA's accounts payable team sent your request ${input.requestId} back before paying it.`,
       ...(input.voided ? ["", voided] : []),
@@ -640,14 +768,14 @@ export function apReturnedEmail(input: {
 }
 
 /** How a paid request's check went out: as the requester chose, and for "mail", whether the bank's bill pay sent it or the PTA mailed a paper check before bill pay. */
-export type PaidHow = "mailbox" | "pickup" | "bill pay" | "mailed";
+export type PaidHow = "mailbox" | "pickup" | "bill pay" | "mailed" | "invoice";
 
 /**
  * Where the check went, to the requester: "Your check #1043 for $45.00 went
  * to your staff mailbox on Nov 21, 2026." The Paid email and the requester's
  * page both say it. `amount` is left out when blank.
  */
-export function paidLine(input: { how: PaidHow; checkNumber: string; paidDate: string; amount?: string; address?: string }): string {
+export function paidLine(input: { how: PaidHow; checkNumber: string; paidDate: string; amount?: string; address?: string; invoice?: { vendorName: string; invoiceNumber: string } }): string {
   // A Paid status typed into the Sheet may have a check number and no date.
   const on = String(input.paidDate ?? "").trim() ? ` on ${formatDay(input.paidDate)}` : "";
   const asOf = on ? `, as of ${formatDay(input.paidDate)}` : "";
@@ -662,6 +790,11 @@ export function paidLine(input: { how: PaidHow; checkNumber: string; paidDate: s
       return `The PTA's bank mailed your check${forAmount}${input.address ? ` to ${input.address}` : ""}${on}${input.checkNumber ? `, confirmation ${input.checkNumber}` : ""}.`;
     case "mailed":
       return `${check} was mailed to you${on}.`;
+    case "invoice": {
+      // "The PTA paid invoice 1042 from Bay Bus Co., $850.00, on Dec 14, 2026 (confirmation 4821)."
+      const what = input.invoice ? invoiceLine(input.invoice).replace(/^Invoice/, "invoice") : "the invoice";
+      return `The PTA paid ${what}${input.amount ? `, ${input.amount},` : ""}${on}${input.checkNumber ? ` (confirmation ${input.checkNumber})` : ""}.`;
+    }
   }
 }
 
@@ -682,11 +815,13 @@ export function paidEmail(input: {
   /** YYYY-MM-DD: the day it went out. */
   paidDate: string;
   address?: string;
+  /** An invoice's vendor and number, for "The PTA paid invoice 1042 from Bay Bus Co." */
+  invoice?: { vendorName: string; invoiceNumber: string };
 }): { subject: string; text: string } {
   const amount = input.amountCents === null ? undefined : formatMoney(input.amountCents);
   const what = paidLine({ ...input, amount }) + (input.how === "pickup" ? " Reply to this email to arrange when to collect it." : "");
   return {
-    subject: `Paid: your PTA reimbursement request ${idLabel(input.requestId, input.version)}${amount ? ` (${amount})` : ""}`,
+    subject: `Paid: your PTA ${input.how === "invoice" ? "invoice payment request" : "reimbursement request"} ${idLabel(input.requestId, input.version)}${amount ? ` (${amount})` : ""}`,
     text: [`${input.payeeName}, your request ${input.requestId} has been paid.`, "", what, "", `Questions? Reply to this email; it goes to the PTA's accounts payable team (${config.apEmail}).`].join("\n"),
   };
 }

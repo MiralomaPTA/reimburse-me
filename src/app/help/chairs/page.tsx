@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { config } from "@/server/config";
 import { MailtoLink } from "@/components/MailtoLink";
 import { Guide, Questions, Section, Shot } from "@/components/help/Guide";
+import { invoicesInUse } from "@/components/help/Shared";
 import page from "@/images/help/chair/page.png";
 import sign from "@/images/help/chair/sign.png";
 import signedAp from "@/images/help/chair/signed-ap.png";
@@ -104,6 +105,14 @@ export default function ChairGuidePage() {
               ),
             },
             { q: "Another Budget Steward for my event already signed.", a: "Then there's nothing more to do. Your link will say who signed and when." },
+            ...(invoicesInUse()
+              ? [
+                  {
+                    q: "It's a vendor's invoice, not a reimbursement.",
+                    a: "Some requests ask the PTA to pay a vendor directly, like a bus company for a field trip. The page shows the vendor and the invoice, and the invoice is in the attached request where the receipts would be. Check that it's for your event and the amount looks right, and sign the same way. Once you sign, two of the PTA's check signers approve the payment, then the PTA pays the vendor.",
+                  },
+                ]
+              : []),
             {
               q: "Why me?",
               a: <>The PTA keeps a list of events and their Budget Stewards. If you&apos;re no longer the Budget Steward, or someone else should sign, email {ap}.</>,

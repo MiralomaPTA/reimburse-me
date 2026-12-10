@@ -11,8 +11,8 @@ import {
   type ChairSignature,
   type SignersAuthorization,
 } from "@/server/email/templates";
-import { addSecondSignature, buildAuthorizedPacket, fillFo10, type Fo10Details } from "@/server/pdf/fo10";
-import { SIGNER_CONSENT_TEXT } from "@/server/pdf/types";
+import { addSecondSignature, buildAuthorizedPacket, fillFo10, fo10InvoiceReason, fo10Reason, fo10RequestedBy, type Fo10Details } from "@/server/pdf/fo10";
+import { signerConsentText } from "@/server/pdf/types";
 import { BusyError, withRequestLock } from "@/server/requests/lock";
 import { signersFor } from "@/server/requests/mailing";
 import { sha256 } from "@/server/hash";
@@ -23,6 +23,7 @@ import { authorizedName, cosignedName, fo10AttachmentName, fo10Name, loadStoredR
 import { formatDateTime, formatMonthDay, parseDate } from "@/lib/dates";
 import { budgetAccountProblem, formatAddress, oneLine, sameAddress, squash, toBudgetAccount } from "@/lib/mailing";
 import { fundingSplit, totals, type RequestInput, type SignatureInput } from "@/lib/request-schema";
+import { invoiceLine, isInvoice, isInvoiceRow, requesterNameOf, rowNeedsSigners, sameInvoice, sameName } from "@/lib/invoice";
 
 /**
  * The check signers' step, for a mailed check. The PTA's bank mails it by
@@ -119,9 +120,12 @@ const wentThrough = (r: RequestRow) => r.status === "Approved" || r.status === "
  */
 export function signerFlags(
   row: Pick<RequestRow, "request_id" | "submitted_at" | "requester_email">,
-  request: Pick<RequestInput, "payeeName" | "address" | "cityStateZip">,
+  request: Pick<RequestInput, "payeeName" | "address" | "cityStateZip"> & Partial<Pick<RequestInput, "kind" | "vendorName" | "vendorEmail" | "invoiceNumber">>,
   rows: RequestRow[],
 ): string[] {
+  if (isInvoice(request)) {
+    return invoiceFlags(row, { vendorName: "", vendorEmail: "", invoiceNumber: "", ...request }, rows);
+  }
   const earlier = rows
     .filter((r) => lower(r.requester_email) === lower(row.requester_email) && r.request_id !== row.request_id && r.submitted_at < row.submitted_at && wentThrough(r))
     .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at));
@@ -131,8 +135,38 @@ export function signerFlags(
   else if (!sameAddress({ address: mailed[0].address, cityStateZip: mailed[0].city_zip }, request)) {
     flags.push(`The address differs from the last mailed check that went through for this account (${mailed[0].request_id}).`);
   }
-  if (earlier.length > 0 && !earlier.some((r) => squash(r.payee_name) === squash(request.payeeName))) {
-    flags.push(`The payee name differs from the one on this account's earlier requests that went through ("${earlier[0].payee_name}").`);
+  // An invoice's payee is its vendor, so the account's name is the requester's on those.
+  if (earlier.length > 0 && !earlier.some((r) => squash(requesterNameOf(r)) === squash(request.payeeName))) {
+    flags.push(`The payee name differs from the one on this account's earlier requests that went through ("${requesterNameOf(earlier[0])}").`);
+  }
+  return flags;
+}
+
+/**
+ * The signs of a fake invoice, or one paid twice, in place of the mailed
+ * check's flags. `rows` must be the whole log: the vendor's earlier invoices
+ * may have come from anyone. Only invoices that went through count as the
+ * vendor's history, so a fake one sent back can't make the next look familiar.
+ */
+export function invoiceFlags(
+  row: Pick<RequestRow, "request_id" | "submitted_at" | "requester_email">,
+  request: Pick<RequestInput, "payeeName" | "address" | "cityStateZip" | "vendorName" | "vendorEmail" | "invoiceNumber">,
+  rows: RequestRow[],
+): string[] {
+  const flags: string[] = [];
+  const vendor = request.vendorName;
+  const earlier = rows
+    .filter((r) => r.request_id !== row.request_id && isInvoiceRow(r) && sameName(r.payee_name, vendor) && r.submitted_at < row.submitted_at && wentThrough(r))
+    .sort((a, b) => b.submitted_at.localeCompare(a.submitted_at));
+  if (earlier.length === 0) flags.push(`The PTA hasn't paid ${vendor} through the portal before.`);
+  else if (!sameAddress({ address: earlier[0].address, cityStateZip: earlier[0].city_zip }, request)) {
+    flags.push(`${vendor}'s address differs from its last invoice that went through (${earlier[0].request_id}).`);
+  }
+  const again = sameInvoice(rows, request, row.request_id);
+  if (again.length > 0) flags.push(`${invoiceLine(request)} is also on ${again.map((r) => r.request_id).join(", ")}.`);
+  const email = lower(request.vendorEmail);
+  if (sameName(vendor, request.payeeName) || (email && email === lower(row.requester_email))) {
+    flags.push("The vendor's name or email matches the requester's.");
   }
   return flags;
 }
@@ -173,18 +207,20 @@ export function currentAccounts(request: RequestInput, first: SignatureRecord | 
   return { budgetAccount: budgetAccountDefault(request), paymentAccount: config.billPayAccounts[0] ?? "", locked: false };
 }
 
+/** What the FO10 says, from the request as signed. On an invoice the vendor is the payee, and the reason names the invoice. */
 export function fo10Details(row: RequestRow, stored: StoredRequest, accounts: Pick<Accounts, "budgetAccount" | "paymentAccount">): Fo10Details {
   const { request } = stored;
+  const invoice = isInvoice(request);
   return {
     requestId: row.request_id,
     signedAt: new Date(stored.submittedAt),
-    payeeName: request.payeeName,
-    ptaPosition: request.ptaPosition,
+    payeeName: invoice ? request.vendorName : request.payeeName,
     address: request.address,
     cityStateZip: request.cityStateZip,
     phone: request.phone,
-    email: stored.requesterEmail,
-    purpose: request.purpose,
+    email: invoice ? request.vendorEmail : stored.requesterEmail,
+    reason: invoice ? fo10InvoiceReason(row.request_id, request.invoiceNumber, request.purpose) : fo10Reason(row.request_id, request.purpose),
+    requestedBy: fo10RequestedBy(request.payeeName, request.ptaPosition),
     amountCents: totals(request).reimbursementCents,
     budgetAccount: accounts.budgetAccount,
     paymentAccount: accounts.paymentAccount,
@@ -348,7 +384,7 @@ async function checkLink(requestId: string, token: string, log: Adapters["log"],
   const email = lower(link.email);
   if (!config.checkSigners.includes(email) || email === lower(row.requester_email)) return { kind: "not-signer", row, link };
   // A status typed into the Sheet by hand has no stored request to fill the FO10 from.
-  if (row.status !== "Awaiting signers" || row.check_delivery !== "mail" || !row.request_file_id) return { kind: "closed", row };
+  if (row.status !== "Awaiting signers" || !rowNeedsSigners(row) || !row.request_file_id) return { kind: "closed", row };
   if (row.signers_step === "1 of 2 signed") {
     if (email === lower(row.signer_1_email)) return { kind: "signed-first", row, link };
     return { kind: "open", row, link, slot: 2, rows };
@@ -538,7 +574,8 @@ export async function signAsSigner(input: SignerSignInput, adapters: Adapters): 
   if (name.length < 2) throw new SignerError("Enter your full name.");
   // Typed means keeping the name as typed: there's no second text to differ from it.
   const signature = input.signature.type === "typed" ? toPacketSignature({ type: "typed", name }) : toPacketSignature(input.signature);
-  if (squash(name) === squash(request.payeeName)) throw new SignerError("You can't authorize a payment to yourself.");
+  // Neither the payee nor, on an invoice, the requester: "ignoring case, spacing and punctuation".
+  if (sameName(name, request.payeeName) || (isInvoice(request) && sameName(name, request.vendorName))) throw new SignerError("You can't authorize a payment to yourself.");
 
   let accounts: { budgetAccount: string; paymentAccount: string };
   if (slot === 1) {
@@ -618,8 +655,9 @@ export async function signAsSigner(input: SignerSignInput, adapters: Adapters): 
       authorizedAt: signedAt,
       page: {
         requestId,
-        payeeName: request.payeeName,
+        payeeName: isInvoice(request) ? request.vendorName : request.payeeName,
         mailingAddress: formatAddress(request),
+        invoiceNumber: isInvoice(request) ? request.invoiceNumber : null,
         amountCents: totals(request).reimbursementCents,
         budgetAccount: accounts.budgetAccount,
         paymentAccount: accounts.paymentAccount,
@@ -635,7 +673,7 @@ export async function signAsSigner(input: SignerSignInput, adapters: Adapters): 
           },
           { slot: 2, name, email, linkSentAt: link.issuedAt, signedAt, signature: signature.type === "typed" ? { type: "typed", name } : { type: "drawn" } },
         ],
-        consentText: SIGNER_CONSENT_TEXT,
+        consentText: signerConsentText(request),
         packetSha256: packet.sha256,
         packetKind: packet.kind,
         fo10Sha256: row.fo10_sha256,
@@ -695,7 +733,17 @@ export async function signAsSigner(input: SignerSignInput, adapters: Adapters): 
 
   let receipted = true;
   try {
-    const mail = signerReceiptEmail({ requestId, version, slot, name, payeeName: request.payeeName, amountCents: totals(request).reimbursementCents, mailingAddress: formatAddress(request), onward: emailed });
+    const mail = signerReceiptEmail({
+      requestId,
+      version,
+      slot,
+      name,
+      payeeName: isInvoice(request) ? request.vendorName : request.payeeName,
+      amountCents: totals(request).reimbursementCents,
+      mailingAddress: formatAddress(request),
+      onward: emailed,
+      invoice: isInvoice(request) ? { requesterName: request.payeeName } : undefined,
+    });
     await mailer.send({ to: [email], subject: mail.subject, text: mail.text, attachments: [{ filename: fo10AttachmentName(requestId, version), mimeType: "application/pdf", bytes: made.fo10 }] });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -723,7 +771,7 @@ export async function sendAuthorizedPacket(
 ): Promise<{ sentAt: Date; copyError?: string }> {
   const { row, stored, first } = input;
   const sha = sha256(input.authorized);
-  if (row.check_delivery !== "mail" || row.signers_step !== "Signed" || !row.authorized_pdf_file_id || row.authorized_pdf_sha256 !== sha || stored.version !== versionOf(row)) {
+  if (!rowNeedsSigners(row) || row.signers_step !== "Signed" || !row.authorized_pdf_file_id || row.authorized_pdf_sha256 !== sha || stored.version !== versionOf(row)) {
     throw new Error(`Refusing to send ${row.request_id} to AP: it has no authorized packet for version ${versionOf(row)} matching ${sha}`);
   }
   const submittedAt = new Date(stored.submittedAt);
@@ -824,6 +872,7 @@ export async function sendBackAsSigner(input: SignerSendBackInput, adapters: Ada
       event: row.chair_step === "Signed" ? row.event : "",
       payeeName: stored.request.payeeName,
       amountCents: totals(stored.request).reimbursementCents,
+      invoice: isInvoice(stored.request),
       signerName: name,
       signerEmail: lower(link.email),
       note,
@@ -921,9 +970,9 @@ export async function resendToSigners(
  * offered a second send of a packet AP may have. Null with no authorized packet.
  */
 export function authorizedSending(
-  row: Pick<RequestRow, "check_delivery" | "status" | "signers_step" | "authorized_pdf_file_id" | "authorized_sent_at" | "authorized_send_error">,
+  row: Pick<RequestRow, "check_delivery" | "kind" | "status" | "signers_step" | "authorized_pdf_file_id" | "authorized_sent_at" | "authorized_send_error">,
 ): "sent" | "sending" | "unsent" | null {
-  if (row.check_delivery !== "mail" || row.signers_step !== "Signed" || !row.authorized_pdf_file_id) return null;
+  if (!rowNeedsSigners(row) || row.signers_step !== "Signed" || !row.authorized_pdf_file_id) return null;
   if (row.authorized_sent_at || row.status !== "Submitted") return "sent";
   return row.authorized_send_error ? "unsent" : "sending";
 }
