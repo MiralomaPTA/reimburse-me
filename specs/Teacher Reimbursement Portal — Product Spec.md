@@ -69,7 +69,7 @@ Fields map one-to-one to the PTA's *Payment Authorization / Request for Reimburs
 | PTA Position | pta_position | Teachers: grade and room, written as "Teacher - 2nd - Room 106". Everyone else: free text, optional; blank becomes "Volunteer" | The grade starts from the Users row |
 | Check delivery | — | Choice: pickup from the PTA, staff mailbox, or mailed, for accounts mailing is switched on for | Not on the form; printed in the form's margin and in the email to AP. A mailed check's address goes on the FO10 (see the *Mailed Check — Spec*), never on this form |
 | Address, City/Zip | address, city_zip | — | No longer collected; the template fields stay blank |
-| Telephone | phone_area_code, phone_number | Text, required | |
+| Telephone | phone_area_code, phone_number | Text, required (a vendor's, on an invoice, is optional) | |
 | Email | email | Prefilled | From the sign-in link |
 | Expenditure was for | — (drawn; the template's purpose field stays empty) | Text | Purpose, e.g. "2nd grade art supplies" |
 | PTA event | — (drawn) | Choice: the active events in the Events tab, or "Not for an event" | Not a form field. Pre-selected when the description names one event. Printed in small type at the right end of the VP/Chairman line; its chair signs that line. Not asked when the tab lists no events |
