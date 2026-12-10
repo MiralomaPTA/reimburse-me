@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { LEGACY_DRAFT_KEY, readDraft, removeDraft, writeDraft } from "@/lib/draft";
-import { chairRouting, findEvent, guessEvents, type FormEvent } from "@/lib/events";
+import { afterSigning, chairRouting, findEvent, guessEvents, type FormEvent } from "@/lib/events";
 import { addressProblems, formatAddress } from "@/lib/mailing";
 import { formatMoney, moneyPlain, parseMoney } from "@/lib/money";
 import { DEFAULT_POSITION, GRADE_LABELS, otherPosition, parseTeacherPosition, teacherPosition } from "@/lib/pta-position";
@@ -184,18 +184,6 @@ function chosenEvent(form: FormState, events: FormEvent[]): { event: string; gue
   const guessed = events.length > 0 ? guessEvents(describedIn(form), events) : [];
   if (form.event !== null) return { event: form.event, guessed };
   return { event: guessed.length === 1 ? guessed[0] : "", guessed };
-}
-
-/** What happens after signing, under the event question; null when the request isn't for an event. A mailed check goes to the check signers before the PTA. */
-function afterSigning(eventName: string, events: FormEvent[], email: string, mailed = false): string | null {
-  const event = findEvent(events, eventName);
-  if (!event) return null;
-  const routing = chairRouting(event, email);
-  const pta = mailed ? "two of the PTA's check signers" : "the PTA";
-  if (routing.step === "Skipped: requester is a chair") return `You're the ${event.name} Budget Steward, so this goes straight to ${pta}.`;
-  if (routing.step !== "Waiting") return `No Budget Steward is listed for ${event.name}, so this goes straight to ${pta}.`;
-  const who = routing.chairs.length === 1 ? `the ${event.name} Budget Steward (${routing.chairs[0]})` : `the ${event.name} Budget Stewards (${routing.chairs.join(", ")})`;
-  return `After you sign, this goes to ${who} to sign, then to ${pta}.`;
 }
 
 /** The preview step's line about what happens after signing; null when it's the same as always. */

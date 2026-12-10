@@ -111,7 +111,7 @@ export default async function ApPage(props: PageProps<"/ap">) {
                 <Link href={`/ap/${encodeURIComponent(row.request_id)}`} className="block px-4 py-3 hover:bg-neutral-50">
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0 truncate font-medium">{row.purpose || "(no purpose)"}</div>
-                    <div className="flex shrink-0 items-center gap-3">
+                    <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
                       <span className="font-medium">{formatMoney(parseMoney(String(row.reimbursement_claimed ?? "")) ?? 0)}</span>
                       <StatusBadge status={row.status} />
                     </div>

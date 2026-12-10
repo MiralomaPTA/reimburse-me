@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import sharp from "sharp";
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { inflateSync } from "node:zlib";
+import { PDFDocument, PDFName, PDFRawStream, StandardFonts } from "pdf-lib";
 import { buildPacket } from "@/server/pdf/build-packet";
 import { countersignPacket } from "@/server/pdf/countersign";
 import { CONSENT_TEXT, type ReceiptFile } from "@/server/pdf/types";
@@ -150,6 +151,11 @@ describe("countersignPacket", () => {
     };
     const typed = await countersignPacket({ ...base, signature: { type: "typed", name: "Lillie Coit" } });
     expect(typed.pageCount).toBe(signed.pageCount + 1);
+    // The record page and the footers call the chair the Budget Steward.
+    for (const text of ["Budget Steward signature record", "Budget Steward, Fun Run", "Request FY27-042 - Budget Steward signature added"]) {
+      expect(await pdfHasText(typed.bytes, text), text).toBe(true);
+    }
+    expect(await pdfHasText(typed.bytes, "Chair signature record")).toBe(false);
     expect(typed.sha256).not.toBe(signed.sha256);
     expect(signed.bytes).toEqual(original);
     expect((await PDFDocument.load(typed.bytes)).getPageCount()).toBe(signed.pageCount + 1);
@@ -174,3 +180,19 @@ describe("countersignPacket", () => {
     expect(fitText(font, "Short", 7, 100)).toBe("Short");
   });
 });
+
+/** Whether `text` was drawn on one line somewhere in the PDF: the app draws it with the standard fonts, as a hex string, in a content stream. */
+async function pdfHasText(bytes: Uint8Array, text: string): Promise<boolean> {
+  const doc = await PDFDocument.load(bytes);
+  const hex = Buffer.from(winAnsi(text), "latin1").toString("hex").toUpperCase();
+  for (const [, object] of doc.context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFRawStream)) continue;
+    // Content streams are unfiltered or Flate; images and fonts are skipped.
+    const filter = object.dict.get(PDFName.of("Filter"));
+    if (filter && filter !== PDFName.of("FlateDecode")) continue;
+    const contents = object.getContents();
+    const decoded = filter ? inflateSync(contents) : Buffer.from(contents);
+    if (decoded.toString("latin1").toUpperCase().includes(hex)) return true;
+  }
+  return false;
+}

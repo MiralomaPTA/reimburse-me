@@ -167,3 +167,15 @@ export function eventBudget(
 
 /** Printed beside the form's VP/Chairman line. */
 export const eventLabel = (event: string) => `Event: ${event}`;
+
+/** What happens after signing, under the event question; null when the request isn't for an event. A mailed check goes to the check signers before the PTA. */
+export function afterSigning(eventName: string, events: FormEvent[], email: string, mailed = false): string | null {
+  const event = findEvent(events, eventName);
+  if (!event) return null;
+  const routing = chairRouting(event, email);
+  const pta = mailed ? "two of the PTA's check signers" : "the PTA";
+  if (routing.step === "Skipped: requester is a chair") return `You're a ${event.name} Budget Steward, so this goes straight to ${pta}.`;
+  if (routing.step !== "Waiting") return `No Budget Steward is listed for ${event.name}, so this goes straight to ${pta}.`;
+  const who = routing.chairs.length === 1 ? `the ${event.name} Budget Steward (${routing.chairs[0]})` : `the ${event.name} Budget Stewards (${routing.chairs.join(", ")})`;
+  return `After you sign, this goes to ${who} to sign, then to ${pta}.`;
+}

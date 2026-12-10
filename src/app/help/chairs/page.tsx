@@ -57,7 +57,7 @@ export default function ChairGuidePage() {
           sign with your finger. Add a note for the PTA if it helps, like what the purchase was for at the event. Tick the box and tap{" "}
           <strong>Sign</strong>.
         </p>
-        <Shot src={sign} alt="The Sign as the Budget Steward box, with a name, a note to the PTA and the consent box" />
+        <Shot src={sign} alt="The Sign as the Fall Festival Budget Steward box, with a name, a note to the PTA and the consent box" />
       </Section>
 
       <Section title="What happens next">

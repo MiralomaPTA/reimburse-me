@@ -6,7 +6,7 @@ import type { LineBox } from "@/server/pdf/types";
 /** Who sent a request back: its event chair, a check signer, or AP (a status set by hand in the Sheet until Phase 2b's Return). */
 export type ReturnSource = "chair" | "signer" | "ap";
 
-/** The return a re-signed version answers: why it was sent back, by whom (in words, "the Fun Run chair (lillie@example.org)"), and when. */
+/** The return a re-signed version answers: why it was sent back, by whom (in words, "the Fun Run Budget Steward (lillie@example.org)"), and when. */
 export interface ReturnAnswered {
   note: string;
   by: string;
@@ -82,5 +82,16 @@ export async function loadStoredRequest(files: FileStore, fileId: string): Promi
     throw new Error(`The stored request ${fileId} has no VP/Chairman line position`);
   }
   // Requests saved before a field existed read it as blank.
-  return { ...raw, request: { ...raw.request, event: raw.request.event ?? "", address: raw.request.address ?? "", cityStateZip: raw.request.cityStateZip ?? "" } };
+  const request = { ...raw.request, event: raw.request.event ?? "", address: raw.request.address ?? "", cityStateZip: raw.request.cityStateZip ?? "" };
+  return { ...raw, request, ...(raw.answers ? { answers: answeredInWords(raw.answers) } : {}) };
+}
+
+/**
+ * A return as people read it now. Versions signed again before the event
+ * chair was called the Budget Steward saved "the Fun Run chair (…)" as who
+ * sent them back; that reads "the Fun Run Budget Steward (…)".
+ */
+export function answeredInWords(answers: ReturnAnswered): ReturnAnswered {
+  if (answers.from !== "chair") return answers;
+  return { ...answers, by: answers.by.replace(/^the (.+) chair( \([^()]*\))?$/, "the $1 Budget Steward$2") };
 }

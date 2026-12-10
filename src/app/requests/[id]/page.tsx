@@ -191,7 +191,7 @@ function chairLine(row: RequestRow): string | null {
       return [row.chair_name || row.chair_signed_by || "The Budget Steward", row.chair_signed_by && row.chair_name ? ` (${row.chair_signed_by})` : "", at ? `, ${formatDateTime(at)}` : ""].join("");
     }
     case "Skipped: requester is a chair":
-      return "Not asked: you're this event's Budget Steward";
+      return "Not asked: you're a Budget Steward for this event";
     case "Skipped: no chair listed":
       return "Not asked: no Budget Steward was listed for this event";
     case "Sent back":
@@ -206,7 +206,7 @@ const RESEND_PROBLEMS: Record<ResendProblem, string> = {
   closed: "This request isn't waiting for a Budget Steward's signature any more.",
   "too-soon": `You can resend once every ${config.chairResendHours} hours.`,
   "no-chair": `The PTA's list doesn't name a Budget Steward for this event right now. Ask the PTA at ${config.apEmail} what to do.`,
-  "requester-chair": `You're listed as this event's Budget Steward now, so it can't be sent to the Budget Steward again. Ask the PTA at ${config.apEmail} what to do.`,
+  "requester-chair": `You're listed as one of this event's Budget Stewards now, so this can't be sent to its Budget Stewards again. Ask the PTA at ${config.apEmail} what to do.`,
   busy: "It was already being sent. Reload this page in a minute to see when it went.",
   failed: "The email didn't go through. Please try again in a few minutes.",
 };
@@ -225,7 +225,10 @@ function AwaitingChair({ row, sending, resent, problem }: { row: RequestRow; sen
           {config.sendPacketsTo === "ap" ? "it goes to the PTA by itself." : "you'll get the co-signed PDF by email to forward to the PTA."}
         </p>
       ) : (
-        <p>The email to the Budget Steward{unreached.length > 0 ? ` (${unreached.join(", ")})` : ""} didn&apos;t go through.</p>
+        <p>
+          The email to {unreached.length > 1 ? `the Budget Stewards (${unreached.join(", ")})` : unreached.length === 1 ? `the Budget Steward (${unreached[0]})` : "the Budget Steward"}{" "}
+          didn&apos;t go through.
+        </p>
       )}
       {reached.length > 0 && unreached.length > 0 && <p>It hasn&apos;t reached {unreached.join(", ")} yet.</p>}
       {resent && <p className="font-medium">Sent again. The Budget Steward has a fresh link.</p>}

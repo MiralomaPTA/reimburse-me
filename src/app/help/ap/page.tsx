@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { config } from "@/server/config";
+import { statusLabel } from "@/lib/status-label";
 import { MailtoLink } from "@/components/MailtoLink";
 import { Guide, Questions, Section, Shot } from "@/components/help/Guide";
 import dashboard from "@/images/help/ap/dashboard.png";
@@ -163,7 +164,7 @@ export default function ApGuidePage() {
               a: (
                 <>
                   It may still be with its Budget Steward{mailing ? " or the check signers" : ""}: choose{" "}
-                  {mailing ? "Awaiting Budget Steward or Awaiting signers" : "Awaiting Budget Steward"} under Status, or Everything, then tap <strong>Show</strong>. Paid ones
+                  {statusLabel("Awaiting chair")}{mailing ? " or Awaiting signers" : ""} under Status, or Everything, then tap <strong>Show</strong>. Paid ones
                   show when you tick <strong>Show paid requests too</strong> on With AP.
                 </>
               ),
@@ -186,7 +187,7 @@ export default function ApGuidePage() {
             },
             {
               q: "Can I change things in the Sheet directly?",
-              a: "To correct something, yes: the portal reads it fresh every time. Say why in the row's notes. Use the dashboard for each step, though: a status typed into the Sheet emails nobody and leaves no history. Never change a request ID, the file ID or SHA-256 cells, or the column headers, and don't change a mailed check's address or amount: the PTA pays from what was signed.",
+              a: "To correct something, yes: the portal reads it fresh every time. Say why in the row's notes. Use the dashboard for each step, though: a status typed into the Sheet emails nobody and leaves no history. Never change a request ID, the file ID or SHA-256 cells, or the column headers, and don't change a mailed check's address or amount: the PTA pays from what was signed. In the Sheet, a request waiting for its Budget Steward says \"Awaiting chair\" in the Status column, and that is the value the portal reads.",
             },
             {
               q: "Who can use the dashboard?",

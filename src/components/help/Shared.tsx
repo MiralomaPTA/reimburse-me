@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { StaticImageData } from "next/image";
 import { config } from "@/server/config";
+import { statusLabel } from "@/lib/status-label";
 import { MailtoLink } from "@/components/MailtoLink";
 import { Section, Shot } from "@/components/help/Guide";
 
@@ -21,7 +22,7 @@ export const linkMinutes = config.magicLinkMinutes;
 export const mailingInGuides = () => config.mailedChecks === "everyone" && config.checkSigners.length >= 2 && config.billPayAccounts.length > 0;
 
 /** The statuses *My requests* can show, with "Awaiting signers" once the guides describe mailing. */
-export const statusList = () => `Awaiting Budget Steward, ${mailingInGuides() ? "Awaiting signers, " : ""}Submitted, Approved, Check written, Returned or Paid`;
+export const statusList = () => `${statusLabel("Awaiting chair")}, ${mailingInGuides() ? "Awaiting signers, " : ""}Submitted, Approved, Check written, Returned or Paid`;
 
 /** What a mailed check does before it reaches the PTA; nothing while the guides leave mailing out. */
 function MailStep() {
@@ -80,12 +81,12 @@ function ChairStep() {
   return (
     <p>
       <strong>For a PTA event,</strong> your request goes to the event&apos;s Budget Steward first, to sign the form&apos;s VP/Chairman line. <strong>My requests</strong>{" "}
-      shows it as &quot;Awaiting Budget Steward&quot; until they do.{" "}
+      shows it as &quot;{statusLabel("Awaiting chair")}&quot; until they do.{" "}
       {config.sendPacketsTo === "ap"
         ? "Then it goes on to the accounts payable team by itself, and you get a copy of the co-signed form."
         : "Then you get the co-signed form by email; that's the one to forward."}{" "}
-      If the Budget Steward hasn&apos;t signed after a day, open the request and tap <strong>Resend to the Budget Steward</strong>. If you&apos;re the
-      event&apos;s Budget Steward yourself, this step is skipped.
+      If the Budget Steward hasn&apos;t signed after a day, open the request and tap <strong>Resend to the Budget Steward</strong>. If you&apos;re
+      one of the event&apos;s Budget Stewards yourself, this step is skipped.
     </p>
   );
 }

@@ -303,7 +303,7 @@ function chairLine(row: RequestRow): string | null {
     case "Waiting":
       return `Waiting${row.chair_sent_to ? `; sent to ${row.chair_sent_to}` : ""}${row.chair_sent_at ? ` on ${dateTime(row.chair_sent_at)}` : ""}`;
     case "Skipped: requester is a chair":
-      return "Not asked: the requester is this event's Budget Steward";
+      return "Not asked: the requester is a Budget Steward for this event";
     case "Skipped: no chair listed":
       return "Not asked: no Budget Steward was listed for this event";
     case "Sent back":

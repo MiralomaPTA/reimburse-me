@@ -14,6 +14,7 @@ import {
   AuthorizedResendError,
   authorizedSending,
   budgetAccountDefault,
+  chairFor,
   resendToSigners,
   sendBackAsSigner,
   SignerError,
@@ -739,6 +740,25 @@ describe("the FO10's Budget Account and the flags", () => {
     expect(signerFlags(row, thief, [paid, attempt("FY27-004", { status: "Submitted", signers_step: "" })])).toEqual(flagged);
     // Authorized by two signers, it counts.
     expect(signerFlags(row, thief, [paid, attempt("FY27-007", { status: "Submitted", signers_step: "Signed" })])).toEqual([]);
+  });
+});
+
+describe("the Budget Steward line on the signers' page and emails", () => {
+  const row = (extra: Partial<RequestRow>) => ({ request_id: "FY27-009", submitted_at: "2026-11-10T00:00:00Z", event: "Fun Run", ...extra }) as RequestRow;
+
+  it("says the VP/Chairman line was left blank when no Budget Steward signed, and why", () => {
+    expect(chairFor(row({ chair_step: "Skipped: requester is a chair" }))).toEqual({
+      skipped: "The requester is a Fun Run Budget Steward, so the form's VP/Chairman line was left blank.",
+    });
+    expect(chairFor(row({ chair_step: "Skipped: no chair listed" }))).toEqual({
+      skipped: "No Budget Steward was listed for Fun Run, so the form's VP/Chairman line was left blank.",
+    });
+  });
+
+  it("names the Budget Steward who signed, and nothing for a request with no event", () => {
+    const signed = chairFor(row({ chair_step: "Signed", chair_name: "Lillie Coit", chair_signed_by: "lillie@example.org", chair_signed_at: "2026-11-11T00:00:00Z" }));
+    expect(signed).toMatchObject({ event: "Fun Run", name: "Lillie Coit", email: "lillie@example.org" });
+    expect(chairFor(row({ event: "", chair_step: "" }))).toBeNull();
   });
 });
 

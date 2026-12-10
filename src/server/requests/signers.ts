@@ -198,9 +198,9 @@ export function chairFor(row: RequestRow): ChairSignature | { skipped: string } 
     case "Signed":
       return { event: row.event, name: row.chair_name, email: row.chair_signed_by, signedAt: parseDate(row.chair_signed_at) ?? new Date(row.submitted_at), note: row.chair_note, requesterSha256: row.pdf_sha256 };
     case "Skipped: requester is a chair":
-      return { skipped: `The requester is the ${row.event} Budget Steward, so nobody else signed the form's VP/Chairman line.` };
+      return { skipped: `The requester is a ${row.event} Budget Steward, so the form's VP/Chairman line was left blank.` };
     case "Skipped: no chair listed":
-      return { skipped: `No Budget Steward was listed for ${row.event}, so nobody signed the form's VP/Chairman line.` };
+      return { skipped: `No Budget Steward was listed for ${row.event}, so the form's VP/Chairman line was left blank.` };
     default:
       return null;
   }

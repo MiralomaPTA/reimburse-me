@@ -209,7 +209,7 @@ export function requesterCopyEmail(input: SubmissionEmailInput): { subject: stri
   };
 }
 
-/** "the Fun Run Budget Steward (lillie@example.org)", or both when there are two. */
+/** "the Fun Run Budget Steward (lillie@example.org)", or every one of them when there are several. */
 function chairWho(event: string, chairs: string[]): string {
   return chairs.length === 1 ? `the ${event} Budget Steward (${chairs[0]})` : `the ${event} Budget Stewards (${chairs.join(", ")})`;
 }
@@ -293,7 +293,7 @@ export function chairRequestEmail(input: ChairRequestEmailInput): { subject: str
   return {
     subject: `${input.reminder ? "Reminder: please" : "Please"} sign: ${event} reimbursement for ${request.payeeName}, ${formatMoney(t.reimbursementCents)} (${idLabel(input.requestId, input.version)})`,
     text: [
-      `${request.payeeName} asked the PTA to reimburse ${formatMoney(t.reimbursementCents)} of ${event} expenses. As the ${event} Budget Steward, please check the request and sign it on the form's VP/Chairman line. It goes on to the PTA for payment once you sign.`,
+      `${request.payeeName} asked the PTA to reimburse ${formatMoney(t.reimbursementCents)} of ${event} expenses. As ${input.chairCount > 1 ? "a" : "the"} ${event} Budget Steward, please check the request and sign it on the form's VP/Chairman line. It goes on to the PTA for payment once you sign.`,
       ...(input.version > 1
         ? [`This is version ${input.version}: the request was sent back, and ${request.payeeName} changed it and signed it again. Links from earlier emails about it no longer work.`]
         : []),

@@ -168,7 +168,7 @@ export function chairStateMessage(state: Exclude<ChairLinkState, { kind: "ready"
         const at = parseDate(state.row.returned_at);
         return (
           `This request was sent back to ${state.row.payee_name || "the requester"}${state.row.returned_by ? ` by ${state.row.returned_by}` : ""}${at ? ` on ${formatMonthDay(at)}` : ""}, ` +
-          "so there's nothing to sign. If they fix it and sign it again, the Budget Stewards get a new email."
+          "so there's nothing to sign. If they fix it and sign it again, it comes back for a Budget Steward to sign, with a new email."
         );
       }
       return "This request isn't waiting for a Budget Steward's signature any more.";
@@ -442,7 +442,7 @@ function resendProblem(row: RequestRow, sending: ChairSending): ResendError | nu
 }
 
 /**
- * The requester's "Resend to the chair": the signing email again, with fresh
+ * The requester's "Resend to the Budget Steward": the signing email again, with fresh
  * links. Once the daily wait (config.chairResendHours) is over it goes to
  * every chair the Events tab lists now; before that, only to chairs it hasn't
  * reached, whose email failed or who were added since. Runs under the row's
