@@ -7,6 +7,9 @@ import { formatDateTime } from "@/lib/dates";
 import type { EventBudget } from "@/lib/events";
 import { formatMoney } from "@/lib/money";
 import { CHECK_DELIVERY_LABEL, totals } from "@/lib/request-schema";
+import { isInvoice, needsSigners } from "@/lib/invoice";
+import { formatAddress } from "@/lib/mailing";
+import { dueLabel } from "@/server/email/templates";
 import { ChairSignForm } from "@/components/ChairSignForm";
 import { MailtoLink } from "@/components/MailtoLink";
 import { PdfPreview } from "@/components/PdfPreview";
@@ -61,6 +64,7 @@ export default async function ChairPage(props: PageProps<"/chair/[id]">) {
   // A chair's own note, but only who sent it back when a check signer or AP did.
   const answers = answersForChair(stored.answers);
   const t = totals(request);
+  const invoice = isInvoice(request);
   return (
     <div className="space-y-6">
       <div>
@@ -70,11 +74,15 @@ export default async function ChairPage(props: PageProps<"/chair/[id]">) {
         </p>
         <h1 className="text-2xl font-semibold">Please sign as the {row.event} Budget Steward</h1>
         <p className="mt-1 text-neutral-700">
-          {request.payeeName} asked the PTA to reimburse {formatMoney(t.reimbursementCents)} of {row.event} expenses. Check the request below, then sign
-          on the form&apos;s VP/Chairman line.{" "}
-          {request.checkDelivery === "mail"
-            ? "Once you sign, two of the PTA's check signers approve the payment, then the PTA's bank mails the check."
-            : "Once you sign, it goes on to the PTA for payment."}
+          {invoice
+            ? `${request.payeeName} asked the PTA to pay an invoice from ${request.vendorName}, ${formatMoney(t.reimbursementCents)}, for ${row.event}.`
+            : `${request.payeeName} asked the PTA to reimburse ${formatMoney(t.reimbursementCents)} of ${row.event} expenses.`}{" "}
+          Check the request below, then sign on the form&apos;s VP/Chairman line.{" "}
+          {invoice
+            ? `Once you sign, two of the PTA's check signers approve the payment, then the PTA pays ${request.vendorName}.`
+            : request.checkDelivery === "mail"
+              ? "Once you sign, two of the PTA's check signers approve the payment, then the PTA's bank mails the check."
+              : "Once you sign, it goes on to the PTA for payment."}
         </p>
         {stored.version > 1 && answers && <VersionNote version={stored.version} answers={answers} payeeName={request.payeeName} />}
       </div>
@@ -88,7 +96,17 @@ export default async function ChairPage(props: PageProps<"/chair/[id]">) {
           <Row label="Email" value={stored.requesterEmail} />
           <Row label="Signed" value={formatDateTime(new Date(row.submitted_at))} />
           <Row label="Expenditure was for" value={request.purpose} />
-          <Row label="Check" value={CHECK_DELIVERY_LABEL[request.checkDelivery]} />
+          {invoice ? (
+            <>
+              <Row label="Vendor" value={request.vendorName} />
+              <Row label="Vendor's address" value={formatAddress(request)} />
+              <Row label="Invoice number" value={request.invoiceNumber || "None given"} />
+              {request.dueDate && <Row label="Due" value={dueLabel(request.dueDate)} />}
+              <Row label="Payment" value="Invoice, by bill pay or ACH" />
+            </>
+          ) : (
+            <Row label="Check" value={request.checkDelivery ? CHECK_DELIVERY_LABEL[request.checkDelivery] : ""} />
+          )}
         </dl>
         <div>
           <h3 className="mb-2 text-sm font-medium text-neutral-500">Line items</h3>
@@ -104,15 +122,15 @@ export default async function ChairPage(props: PageProps<"/chair/[id]">) {
           </ul>
         </div>
         <dl className="grid grid-cols-2 gap-y-1 text-sm">
-          <dt className="text-neutral-600">Total expense</dt>
-          <dd className="text-right">{formatMoney(t.totalCents)}</dd>
+          {!invoice && <dt className="text-neutral-600">Total expense</dt>}
+          {!invoice && <dd className="text-right">{formatMoney(t.totalCents)}</dd>}
           {t.donationCents > 0 && (
             <>
               <dt className="text-neutral-600">Donated to the PTA</dt>
               <dd className="text-right">{formatMoney(t.donationCents)}</dd>
             </>
           )}
-          <dt className="font-medium">Reimbursement claimed</dt>
+          <dt className="font-medium">{invoice ? "Amount to pay" : "Reimbursement claimed"}</dt>
           <dd className="text-right font-semibold">{formatMoney(t.reimbursementCents)}</dd>
         </dl>
       </section>
@@ -133,7 +151,8 @@ export default async function ChairPage(props: PageProps<"/chair/[id]">) {
         payeeName={request.payeeName}
         pdfHref={pdfHref}
         sendPacketsTo={config.sendPacketsTo}
-        mailed={request.checkDelivery === "mail"}
+        mailed={needsSigners(request)}
+        vendorName={invoice ? request.vendorName : undefined}
       />
 
       <p className="text-sm text-neutral-600">

@@ -6,6 +6,7 @@ import { sentBackBy } from "@/server/requests/signers";
 import { packetName, requestFolder, saveStoredRequest, type ReturnAnswered, type ReturnSource, type StoredRequest } from "@/server/requests/stored";
 import { buildSignedPacket, checkSubmission, requestCells, sendSigned, stepCells, submitResult, type SubmitInput, type SubmitResult } from "@/server/requests/submit";
 import { parseDate } from "@/lib/dates";
+import { isInvoice, isInvoiceRow } from "@/lib/invoice";
 
 /**
  * "Fix and re-sign". A returned request, whoever sent it back (its event
@@ -24,6 +25,8 @@ import { parseDate } from "@/lib/dates";
  */
 
 export class ResubmitError extends Error {}
+
+const PAYEE_CHANGED = "A fix can't change who the PTA is paying. Start a new request instead.";
 
 const CHANGED = "This request was signed again since you opened it, perhaps in another tab. Open it from My requests to see where it stands.";
 
@@ -98,6 +101,8 @@ export async function resubmitRequest(input: ResubmitInput, adapters: Adapters):
     checkSubmission(input, adapters, submittedAt, { requestId, event: returned.event }),
     returnedBy(returned, signatures),
   ]);
+  // The form doesn't offer the change, so only a hand-made request gets here.
+  if (isInvoice(checked.request) !== isInvoiceRow(returned)) throw new ResubmitError(PAYEE_CHANGED);
   const answers: ReturnAnswered = { note: returned.returned_note, by, from: returnSource(returned), at: returnedAtOf(returned) };
   // Built before the lock, which it doesn't need, so the lock is held only while the row is checked and written.
   const packet = await buildSignedPacket(input, checked, requestId, version, submittedAt);

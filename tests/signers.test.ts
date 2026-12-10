@@ -284,6 +284,7 @@ describe("the check signers' step", () => {
     expect(toAp.text).toContain("Lillie Coit's note: First");
     expect(toAp.text).toContain("No mailed check has gone through for this account before.");
     expect(toAp.text).toContain(`SHA-256: ${row.authorized_pdf_sha256}`);
+    expect(toAp.text).toContain(`/ap/${requestId}`);
     expect(toAp.attachments?.[0].filename).toBe(`${requestId}-authorized.pdf`);
     expect(mail.to(ME)[0].subject).toContain("approved for mailing");
     expect(mail.to(ALIOTO)[0].subject).toContain("You signed");

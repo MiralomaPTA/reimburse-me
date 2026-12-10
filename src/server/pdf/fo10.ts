@@ -51,15 +51,18 @@ export interface Fo10Details {
   requestId: string;
   /** When the requester signed: the FO10's Date. */
   signedAt: Date;
+  /** The Vendor Name line: the requester, or on an invoice the vendor. */
   payeeName: string;
-  ptaPosition: string;
   address: string;
   cityStateZip: string;
   phone: string;
-  /** The requester's sign-in address. */
+  /** The requester's sign-in address, or on an invoice the vendor's email (blank when none was given). */
   email: string;
-  purpose: string;
-  /** The reimbursement claimed, after any donation to the PTA. */
+  /** The Reason for Payment line: fo10Reason or fo10InvoiceReason. */
+  reason: string;
+  /** The Requested By line, printed: fo10RequestedBy. */
+  requestedBy: string;
+  /** The reimbursement claimed, after any donation to the PTA; an invoice's amount to pay. */
   amountCents: number;
   budgetAccount: string;
   paymentAccount: string;
@@ -81,6 +84,9 @@ export interface Fo10File {
 
 /** "Reimbursement FY27-042: Classroom supplies" */
 export const fo10Reason = (requestId: string, purpose: string) => `Reimbursement ${requestId}: ${purpose}`;
+/** "FY27-043, invoice 1042: 2nd grade field trip bus", or "FY27-043: 2nd grade field trip bus" without a number. */
+export const fo10InvoiceReason = (requestId: string, invoiceNumber: string, purpose: string) =>
+  `${requestId}${invoiceNumber ? `, invoice ${invoiceNumber}` : ""}: ${purpose}`;
 /** "Harvey Milk, 2nd grade teacher" */
 export const fo10RequestedBy = (payeeName: string, ptaPosition: string) => `${payeeName}, ${ptaPosition}`;
 
@@ -157,10 +163,10 @@ export async function fillFo10(details: Fo10Details, signatures: Fo10Signature[]
   setFitted(text(FO10_FIELDS.phoneNumber), helv, phone.number);
   setFitted(text(FO10_FIELDS.email), helv, details.email);
   setFitted(text(FO10_FIELDS.budgetAccount), helv, details.budgetAccount);
-  setFitted(text(FO10_FIELDS.reason), helv, fo10Reason(details.requestId, details.purpose));
+  setFitted(text(FO10_FIELDS.reason), helv, details.reason);
   setFitted(text(FO10_FIELDS.paymentAccount), helv, details.paymentAccount);
   setFitted(text(FO10_FIELDS.paymentAmount), helv, formatMoney(details.amountCents));
-  setFitted(text(FO10_FIELDS.requestedBy), helv, fo10RequestedBy(details.payeeName, details.ptaPosition));
+  setFitted(text(FO10_FIELDS.requestedBy), helv, details.requestedBy);
   form.updateFieldAppearances(helv);
   form.flatten({ updateFieldAppearances: false });
 

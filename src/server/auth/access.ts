@@ -55,6 +55,8 @@ function newRecord(email: string, now: Date): UserRecord {
     stipend: "",
     // Mailing is switched on by the admin in the Sheet; a new account follows MAILED_CHECKS.
     mailed_checks: "",
+    // So are invoices; a new account follows INVOICE_PAYMENTS.
+    invoice_payments: "",
   };
 }
 

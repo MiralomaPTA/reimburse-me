@@ -3,7 +3,9 @@ import { getAdapters } from "@/server/adapters";
 import { config } from "@/server/config";
 import { versionOf } from "@/server/requests/rows";
 import { signerLinkState, signerStateMessage } from "@/server/requests/signers";
+import { dueLabel } from "@/server/email/templates";
 import { formatDateTime, parseDate } from "@/lib/dates";
+import { isInvoice } from "@/lib/invoice";
 import { formatAddress } from "@/lib/mailing";
 import { formatMoney } from "@/lib/money";
 import { totals } from "@/lib/request-schema";
@@ -13,7 +15,7 @@ import { SignerSignForm } from "@/components/SignerSignForm";
 import { VersionNote } from "@/components/VersionNote";
 
 export const metadata: Metadata = {
-  title: "Authorize a mailed check · Miraloma PTA Reimbursements",
+  title: "Authorize a payment · Miraloma PTA Reimbursements",
   // The link's token is in the URL; keep it out of Referer headers and search indexes.
   referrer: "no-referrer",
   robots: { index: false, follow: false },
@@ -61,17 +63,20 @@ export default async function SignerPage(props: PageProps<"/signers/[id]">) {
   const { request } = stored;
   const t = totals(request);
   const firstAt = parseDate(row.signer_1_signed_at);
+  // An invoice pays the vendor; the request's own name is the requester's.
+  const invoice = isInvoice(request);
   return (
     <div className="space-y-6">
       <div>
         <p className="text-sm text-neutral-500">
           {row.request_id}
-          {stored.version > 1 ? `, version ${stored.version}` : ""} · mailed check
+          {stored.version > 1 ? `, version ${stored.version}` : ""} · {invoice ? "invoice" : "mailed check"}
         </p>
         <h1 className="text-2xl font-semibold">{slot === 1 ? "Please authorize this payment" : "One more signature needed"}</h1>
         <p className="mt-1 text-neutral-700">
-          {request.payeeName} asked the PTA to reimburse {formatMoney(t.reimbursementCents)} and chose to have the check mailed. The PTA&apos;s bank mails it by bill
-          pay, so two of the PTA&apos;s check signers sign the FO10 below first.{" "}
+          {invoice
+            ? `${request.payeeName} asked the PTA to pay an invoice from ${request.vendorName}, ${formatMoney(t.reimbursementCents)}. The PTA pays it by bill pay or ACH, so two of the PTA's check signers sign the FO10 below first.`
+            : `${request.payeeName} asked the PTA to reimburse ${formatMoney(t.reimbursementCents)} and chose to have the check mailed. The PTA's bank mails it by bill pay, so two of the PTA's check signers sign the FO10 below first.`}{" "}
           {slot === 2
             ? `${row.signer_1_name} signed the first line${firstAt ? ` on ${formatDateTime(firstAt)}` : ""}. Yours is the second signature, and then it goes to the PTA's accounts payable team.`
             : "Any two check signers may sign. As the first, you also confirm the Budget Account and Payment Account."}
@@ -88,17 +93,35 @@ export default async function SignerPage(props: PageProps<"/signers/[id]">) {
               <li key={flag}>{flag}</li>
             ))}
           </ul>
-          <p className="mt-2 text-amber-900">These can be signs of a stolen account. If something seems off, check with {request.payeeName} by phone before signing.</p>
+          <p className="mt-2 text-amber-900">
+            {invoice
+              ? `These can be signs of a fake invoice, or one paid twice. If something seems off, ask ${request.payeeName} about it before signing.`
+              : `These can be signs of a stolen account. If something seems off, check with ${request.payeeName} by phone before signing.`}
+          </p>
         </section>
       )}
 
       <section className="card space-y-3">
         <h2 className="text-lg font-semibold">The payment</h2>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-          <Row label="Pay to" value={request.payeeName} />
-          <Row label="Amount" value={formatMoney(t.reimbursementCents)} />
-          <Row label="Mail the check to" value={formatAddress(request)} />
-          <Row label="Phone" value={request.phone} />
+          {invoice ? (
+            <>
+              <Row label="Pay to" value={request.vendorName} />
+              <Row label="Amount" value={formatMoney(t.reimbursementCents)} />
+              <Row label="Vendor's address" value={formatAddress(request)} />
+              <Row label="Vendor phone" value={request.phone} />
+              {request.vendorEmail && <Row label="Vendor email" value={request.vendorEmail} />}
+              <Row label="Invoice number" value={request.invoiceNumber || "None given"} />
+              {request.dueDate && <Row label="Due" value={dueLabel(request.dueDate)} />}
+            </>
+          ) : (
+            <>
+              <Row label="Pay to" value={request.payeeName} />
+              <Row label="Amount" value={formatMoney(t.reimbursementCents)} />
+              <Row label="Mail the check to" value={formatAddress(request)} />
+              <Row label="Phone" value={request.phone} />
+            </>
+          )}
           {accounts.locked && <Row label="Budget Account" value={accounts.budgetAccount} />}
           {accounts.locked && <Row label="Payment Account" value={accounts.paymentAccount} />}
         </dl>
@@ -113,6 +136,7 @@ export default async function SignerPage(props: PageProps<"/signers/[id]">) {
           <Row label="Expenditure was for" value={request.purpose} />
           {row.event && <Row label="Event" value={row.event} />}
           {chair && <Row label="Budget Steward" value={"skipped" in chair ? chair.skipped : `Signed by ${chair.name}, ${formatDateTime(chair.signedAt)}`} />}
+          {request.requesterNote && <Row label={`${request.payeeName}'s note`} value={request.requesterNote} />}
         </dl>
         <div>
           <h3 className="mb-2 text-sm font-medium text-neutral-500">Line items</h3>
@@ -128,21 +152,29 @@ export default async function SignerPage(props: PageProps<"/signers/[id]">) {
           </ul>
         </div>
         <dl className="grid grid-cols-2 gap-y-1 text-sm">
-          <dt className="text-neutral-600">Total expense</dt>
-          <dd className="text-right">{formatMoney(t.totalCents)}</dd>
+          {!invoice && (
+            <>
+              <dt className="text-neutral-600">Total expense</dt>
+              <dd className="text-right">{formatMoney(t.totalCents)}</dd>
+            </>
+          )}
           {t.donationCents > 0 && (
             <>
               <dt className="text-neutral-600">Donated to the PTA</dt>
               <dd className="text-right">{formatMoney(t.donationCents)}</dd>
             </>
           )}
-          <dt className="font-medium">Reimbursement claimed</dt>
+          <dt className="font-medium">{invoice ? "Amount to pay" : "Reimbursement claimed"}</dt>
           <dd className="text-right font-semibold">{formatMoney(t.reimbursementCents)}</dd>
         </dl>
       </section>
 
       <PdfFrame href={pdfHref("fo10")} title={`The FO10 for ${row.request_id}${slot === 2 ? ", with the first signature" : ""}`} label="Open the FO10 in a new tab" short />
-      <PdfFrame href={pdfHref("packet")} title={`The signed request ${row.request_id}, with its receipts`} label="Open the request and receipts in a new tab" />
+      <PdfFrame
+        href={pdfHref("packet")}
+        title={`The signed request ${row.request_id}, with ${invoice ? "the invoice" : "its receipts"}`}
+        label={invoice ? "Open the request and invoice in a new tab" : "Open the request and receipts in a new tab"}
+      />
 
       <SignerSignForm
         requestId={row.request_id}
@@ -150,6 +182,7 @@ export default async function SignerPage(props: PageProps<"/signers/[id]">) {
         slot={slot}
         version={versionOf(row)}
         payeeName={request.payeeName}
+        invoice={invoice}
         accounts={accounts}
         billPayAccounts={config.billPayAccounts}
       />

@@ -20,6 +20,7 @@ export function ChairSignForm({
   pdfHref,
   sendPacketsTo,
   mailed,
+  vendorName,
 }: {
   requestId: string;
   token: string;
@@ -28,8 +29,10 @@ export function ChairSignForm({
   /** The packet; once signed, the same link serves the co-signed one. */
   pdfHref: string;
   sendPacketsTo: PacketRecipient;
-  /** A mailed check goes to the PTA's check signers next, not on to AP. */
+  /** A mailed check or an invoice goes to the PTA's check signers next, not on to AP. */
   mailed: boolean;
+  /** Set on an invoice: the vendor the PTA pays. */
+  vendorName?: string;
 }) {
   const [name, setName] = useState("");
   const [mode, setMode] = useState<"typed" | "drawn">("typed");
@@ -120,7 +123,9 @@ export function ChairSignForm({
         <h2 className="text-lg font-semibold">Signed. Thank you!</h2>
         {done.emailed ? (
           <p className="text-sm">
-            {mailed
+            {vendorName
+              ? `Request ${requestId} has gone to the PTA's check signers with your signature on it. Once two of them approve it, the PTA pays ${vendorName}.`
+              : mailed
               ? `Request ${requestId} has gone to the PTA's check signers with your signature on it. Once two of them approve it, the PTA's bank mails the check.`
               : sendPacketsTo === "ap"
                 ? `Request ${requestId} has gone to the PTA's accounts payable team with your signature on it.`
@@ -186,7 +191,7 @@ export function ChairSignForm({
         </div>
         <label className="flex items-start gap-3 text-sm">
           <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-          <span>{chairConsentText(event)}</span>
+          <span>{chairConsentText(event, Boolean(vendorName))}</span>
         </label>
         <button type="button" className="btn-primary" onClick={sign} disabled={!consent || busy}>
           {busy && pressed === "sign" ? "Signing…" : "Sign"}

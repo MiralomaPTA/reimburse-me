@@ -15,11 +15,11 @@ const title = "Paying reimbursements: a guide for the accounts payable team";
 export const metadata: Metadata = { title };
 
 /**
- * Whether mailed checks can reach AP: the check signers and bill pay accounts
- * are set. Unlike the requesters' guides (`mailingInGuides`, which wait until
- * mailing is offered to everyone), this covers the pilot too, and stays on
- * when MAILED_CHECKS is off, since requests already on their way still reach
- * AP and still need paying.
+ * Whether mailed checks and invoices can reach AP: the check signers and bill
+ * pay accounts are set. Unlike the requesters' guides (`mailingInGuides`,
+ * which wait until mailing is offered to everyone), this covers the pilot too,
+ * and stays on when MAILED_CHECKS or INVOICE_PAYMENTS is off, since requests
+ * already on their way still reach AP and still need paying.
  */
 const mailingSetUp = () => config.checkSigners.length >= 2 && config.billPayAccounts.length > 0;
 
@@ -135,6 +135,26 @@ export default function ApGuidePage() {
             <strong>Mark sent</strong>. If the bank has already mailed it when you record it, tick the box instead.
           </p>
           <p>To send back a payment you&apos;ve already set up, cancel it at the bank first. The portal asks you to confirm you have.</p>
+        </Section>
+      )}
+
+      {mailing && (
+        <Section title="Vendors' invoices">
+          <p>
+            An invoice asks the PTA to pay a vendor directly. It reaches you as a mailed check does: after two check signers have signed its FO10, with the
+            authorized packet in its email to {ap}. The list shows it as &quot;Invoice:&quot; and the vendor, with its due date. The request page shows the
+            vendor, its address, the invoice number and due date, who asked, and their note.
+          </p>
+          <p>
+            Pay only the vendor and amount on the signed FO10. Before paying a vendor by ACH for the first time, or to bank details that have changed, confirm
+            them by phone at a number you look up yourself, never one from the invoice or an email. The portal never asks for a vendor&apos;s bank details, and
+            W-9s don&apos;t go through it: collect them as before.
+          </p>
+          <p>
+            Open <strong>Record bill pay</strong> and enter the bank&apos;s confirmation number and the day you set the payment up. Once the bank has paid the
+            vendor, tap <strong>Mark paid</strong>, or tick the box when you record it if it already has. The requester gets an email saying the PTA paid the
+            invoice.
+          </p>
         </Section>
       )}
 

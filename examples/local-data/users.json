@@ -11,7 +11,8 @@
     "note": "AP team. Not asked which stipend: AP members aren't teachers and have no stipend of their own.",
     "grade": "",
     "stipend": "",
-    "mailed_checks": ""
+    "mailed_checks": "",
+    "invoice_payments": ""
   },
   {
     "email": "ap.volunteer@example.org",
@@ -25,7 +26,8 @@
     "note": "Another AP team member. The help screenshots sign in as them so the AP guide's pictures name no role.",
     "grade": "",
     "stipend": "",
-    "mailed_checks": ""
+    "mailed_checks": "",
+    "invoice_payments": ""
   },
   {
     "email": "admin@example.org",
@@ -39,7 +41,8 @@
     "note": "PTA tech volunteer who maintains the Users and Stipends tabs.",
     "grade": "",
     "stipend": "",
-    "mailed_checks": ""
+    "mailed_checks": "",
+    "invoice_payments": ""
   },
   {
     "email": "grade2.teacher@example.org",
@@ -53,7 +56,8 @@
     "note": "Chooses classroom stipend, Grade 2 stipend, field trip, or none.",
     "grade": "2",
     "stipend": "",
-    "mailed_checks": ""
+    "mailed_checks": "",
+    "invoice_payments": ""
   },
   {
     "email": "grade2.partner@example.org",
@@ -67,7 +71,8 @@
     "note": "Shares the Grade 2 stipend with grade2.teacher; each has their own classroom stipend.",
     "grade": "2",
     "stipend": "",
-    "mailed_checks": ""
+    "mailed_checks": "",
+    "invoice_payments": ""
   },
   {
     "email": "combo.teacher@example.org",
@@ -81,7 +86,8 @@
     "note": "Combination class: chooses from the Grade 1 and Grade 2 stipends as well as classroom and field trip. List grades with commas; the Sheet turns 1/2 into a date.",
     "grade": "1, 2",
     "stipend": "",
-    "mailed_checks": ""
+    "mailed_checks": "",
+    "invoice_payments": ""
   },
   {
     "email": "tk.teacher@example.org",
@@ -95,7 +101,8 @@
     "note": "Transitional kindergarten: draws on the Grade TK stipend.",
     "grade": "TK",
     "stipend": "",
-    "mailed_checks": ""
+    "mailed_checks": "",
+    "invoice_payments": ""
   },
   {
     "email": "jobshare.teacher@example.org",
@@ -109,7 +116,8 @@
     "note": "Job share: their own stipend ($125) overrides the standard classroom amount.",
     "grade": "K",
     "stipend": "125",
-    "mailed_checks": ""
+    "mailed_checks": "",
+    "invoice_payments": ""
   },
   {
     "email": "music.teacher@example.org",
@@ -123,7 +131,8 @@
     "note": "Teaches every grade, so no grade: chooses classroom stipend, field trip, or none.",
     "grade": "",
     "stipend": "",
-    "mailed_checks": ""
+    "mailed_checks": "",
+    "invoice_payments": ""
   },
   {
     "email": "librarian@example.org",
@@ -134,10 +143,11 @@
     "approved_by": "admin",
     "last_link_at": "",
     "signed_in_at": "",
-    "note": "Staff with their own stipend: chooses Stipend or Not from a stipend. Mailed checks switched on (mailed_checks: yes), so offered \"Mail it to me\" during the pilot once CHECK_SIGNERS and BILL_PAY_ACCOUNTS are set.",
+    "note": "Staff with their own stipend: chooses Stipend or Not from a stipend. Mailed checks and invoices switched on (mailed_checks and invoice_payments: yes), so offered \"Mail it to me\" and \"A vendor, for an invoice\" during the pilots once CHECK_SIGNERS and BILL_PAY_ACCOUNTS are set.",
     "grade": "",
     "stipend": "300",
-    "mailed_checks": "yes"
+    "mailed_checks": "yes",
+    "invoice_payments": "yes"
   },
   {
     "email": "volunteer@example.org",
@@ -151,6 +161,7 @@
     "note": "Approved volunteer with no stipend: never asked which stipend. Chairs the Book Fair in the Events examples.",
     "grade": "",
     "stipend": "",
-    "mailed_checks": ""
+    "mailed_checks": "",
+    "invoice_payments": ""
   }
 ]

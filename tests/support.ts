@@ -143,6 +143,7 @@ export const teacher: UserRecord = {
   grade: "2",
   stipend: "",
   mailed_checks: "",
+  invoice_payments: "",
 };
 export const session = (user: UserRecord): ApprovedSession => ({ email: user.email, method: "email-link", signedInAt: "2026-10-16T19:00:00.000Z", user });
 export const prefix = requestIdPrefix(new Date());
@@ -157,9 +158,13 @@ export async function jpeg(): Promise<Uint8Array> {
   return new Uint8Array(await sharp({ create: { width: 300, height: 400, channels: 3, background: "#eeeeee" } }).jpeg().toBuffer());
 }
 
+/** The fields only an invoice fills in, blank: a reimbursement. */
+export const NOT_INVOICE = { kind: "reimbursement", vendorName: "", vendorEmail: "", invoiceNumber: "", dueDate: "", requesterNote: "" } as const;
+
 /** One line per file, $10, $20, ...; `funding` is one choice for every line, or one per line. */
 export function request(fileIds: string[], funding: string | string[] = "none", donationCents = 0, event = ""): RequestInput {
   return {
+    ...NOT_INVOICE,
     payeeName: "Pat Teacher",
     ptaPosition: "Teacher, Room 12",
     phone: "(415) 555-1234",

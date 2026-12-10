@@ -11,7 +11,8 @@ const styles: Record<RequestStatus, string> = {
   Paid: "bg-neutral-100 text-neutral-700 border-neutral-200",
 };
 
-export function StatusBadge({ status }: { status: RequestStatus }) {
+/** `label` replaces the status's own words, keeping its color: the requester's "Payment set up" for a bill pay Check written. */
+export function StatusBadge({ status, label }: { status: RequestStatus; label?: string }) {
   const style = styles[status] ?? styles.Submitted;
-  return <span className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${style}`}>{statusLabel(status)}</span>;
+  return <span className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${style}`}>{label ?? statusLabel(status)}</span>;
 }

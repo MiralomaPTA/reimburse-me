@@ -9,6 +9,7 @@ import { fitText, winAnsi } from "@/server/pdf/text";
 import { CHAIR_TEXT_SIZE, chairCaption, signatureArea } from "@/server/pdf/chair-line";
 import { eventLabel } from "@/lib/events";
 import type { RequestInput } from "@/lib/request-schema";
+import { NOT_INVOICE } from "./support";
 
 async function jpegReceipt(fileId: string, width = 1200, height = 1800): Promise<ReceiptFile> {
   const bytes = await sharp({ create: { width, height, channels: 3, background: { r: 240, g: 240, b: 240 } } })
@@ -26,6 +27,7 @@ async function pdfReceipt(fileId: string, pages = 2): Promise<ReceiptFile> {
 
 function request(itemCount: number, receiptsPerItem: (i: number) => string[]): RequestInput {
   return {
+    ...NOT_INVOICE,
     payeeName: "Jane Doe",
     ptaPosition: "Teacher, Room 12",
     phone: "(415) 555-1234",

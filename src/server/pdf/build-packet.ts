@@ -17,7 +17,7 @@ export async function buildPacket(input: PacketInput): Promise<Packet> {
   // "FY27-042 v2" wherever the packet names itself, so a printed copy says which version it is.
   const label = (input.version ?? 1) > 1 ? `${requestId} v${input.version}` : requestId;
   const doc = await PDFDocument.create();
-  doc.setTitle(`PTA reimbursement request ${label}`);
+  doc.setTitle(`PTA ${request.kind === "invoice" ? "invoice payment" : "reimbursement"} request ${label}`);
   doc.setAuthor(request.payeeName);
   doc.setProducer("Miraloma PTA reimbursement portal");
   doc.setCreationDate(submittedAt);

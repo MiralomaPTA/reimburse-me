@@ -4,10 +4,12 @@ import { loadStoredRequest, type StoredRequest } from "@/server/requests/stored"
 import { formatAddress, sameAddress } from "@/lib/mailing";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { totals } from "@/lib/request-schema";
+import { isInvoice, rowNeedsSigners, sameName } from "@/lib/invoice";
+import { statusLabel } from "@/lib/status-label";
 
 /**
- * A mailed check on the dashboard. AP pays only to the address and amount
- * on the signed FO10, which come from the request's JSON in Drive, never the
+ * A mailed check or an invoice on the dashboard. AP pays only the payee,
+ * address and amount on the signed FO10, which come from the request's JSON in Drive, never the
  * Sheet, since anyone with the Sheet open can change a cell. The dashboard
  * shows the JSON's address, once it's checked to belong to the packet the row
  * records, and warns when the row says something else.
@@ -15,7 +17,7 @@ import { totals } from "@/lib/request-schema";
 
 export type MailedCheck =
   /** From the request's JSON: "123 Main St Apt 4, San Francisco, CA 94127". `differences` is what the row says differently, in AP's words; empty when they agree. */
-  | { kind: "signed"; address: string; amountCents: number; differences: string[] }
+  | { kind: "signed"; address: string; amountCents: number; differences: string[]; invoice?: { vendorName: string; invoiceNumber: string } }
   /** A paper check mailed before bill pay (the October pilot): no JSON or FO10 was kept, so the address is the Sheet's, unchecked. */
   | { kind: "before-bill-pay"; address: string }
   /** Why the address can't be shown as signed. */
@@ -23,6 +25,10 @@ export type MailedCheck =
 
 export function mailedDifferences(row: RequestRow, stored: StoredRequest): string[] {
   const differences: string[] = [];
+  const { request } = stored;
+  if (isInvoice(request) && !sameName(row.payee_name, request.vendorName)) {
+    differences.push(`The Sheet's vendor (${row.payee_name || "blank"}) isn't the one the request was signed with (${request.vendorName}).`);
+  }
   const rowAddress = { address: row.address, cityStateZip: row.city_zip };
   if (!sameAddress(rowAddress, stored.request)) {
     differences.push(`The Sheet's address (${formatAddress(rowAddress)}) isn't the one the request was signed with (${formatAddress(stored.request)}).`);
@@ -50,12 +56,20 @@ export function mailedBeforeBillPay(row: RequestRow): boolean {
   return row.check_delivery === "mail" && billPayCells.every((cell) => !String(cell ?? "").trim());
 }
 
-/** Paid through the bank's bill pay: a mailed check from since bill pay began. A check mailed before then was a paper check. */
-export const paidByBillPay = (row: RequestRow) => row.check_delivery === "mail" && !mailedBeforeBillPay(row);
+/** Paid through the bank's bill pay: a mailed check from since bill pay began, or an invoice. A check mailed before then was a paper check. */
+export const paidByBillPay = (row: RequestRow) => rowNeedsSigners(row) && !mailedBeforeBillPay(row);
 
-/** The mailed check's address and amount as signed, or why they can't be shown; null for a request that isn't mailed. */
+/**
+ * The status in the requester's words. Check written means a check waiting for
+ * its second signature, except for bill pay, where the PTA has set the payment
+ * up with its bank: the requester sees "Payment set up". AP's pages keep the
+ * Sheet's status.
+ */
+export const requesterStatusLabel = (row: RequestRow) => (row.status === "Check written" && paidByBillPay(row) ? "Payment set up" : statusLabel(row.status));
+
+/** The mailed check's or invoice's address and amount as signed, or why they can't be shown; null for a request that's neither. */
 export async function mailedCheck(row: RequestRow, files: FileStore): Promise<MailedCheck | null> {
-  if (row.check_delivery !== "mail") return null;
+  if (!rowNeedsSigners(row)) return null;
   if (mailedBeforeBillPay(row)) return { kind: "before-bill-pay", address: formatAddress({ address: row.address, cityStateZip: row.city_zip }) };
   if (!row.request_file_id) return { kind: "problem", problem: "This request has no saved copy of what was signed, so its address can't be checked here." };
   let stored: StoredRequest;
@@ -70,7 +84,14 @@ export async function mailedCheck(row: RequestRow, files: FileStore): Promise<Ma
     console.error(`[ap mailed] ${row.request_id}'s request JSON is for ${stored.requestId}, packet ${stored.packet.sha256}; the row says packet ${row.pdf_sha256 || "nothing"}`);
     return { kind: "problem", problem: "The saved copy of what was signed doesn't match the packet the Sheet records, so its address can't be checked here." };
   }
-  return { kind: "signed", address: formatAddress(stored.request), amountCents: totals(stored.request).reimbursementCents, differences: mailedDifferences(row, stored) };
+  const { request } = stored;
+  return {
+    kind: "signed",
+    address: formatAddress(request),
+    amountCents: totals(request).reimbursementCents,
+    differences: mailedDifferences(row, stored),
+    ...(isInvoice(request) ? { invoice: { vendorName: request.vendorName, invoiceNumber: request.invoiceNumber } } : {}),
+  };
 }
 
 /**
@@ -79,7 +100,7 @@ export async function mailedCheck(row: RequestRow, files: FileStore): Promise<Ma
  * is nothing left to pay.
  */
 export async function mailedChecks(rows: RequestRow[], files: FileStore, atOnce = 4): Promise<Map<string, MailedCheck>> {
-  const todo = rows.filter((row) => row.check_delivery === "mail" && row.status !== "Paid");
+  const todo = rows.filter((row) => rowNeedsSigners(row) && row.status !== "Paid");
   const found = new Map<string, MailedCheck>();
   let next = 0;
   const worker = async () => {

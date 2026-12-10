@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { config } from "@/server/config";
 import { MailtoLink } from "@/components/MailtoLink";
 import { Guide, Questions, Section, Shot } from "@/components/help/Guide";
-import { CheckAndSignSection, EventQuestion, SignInSection, WhatHappensNext, commonQuestions, mailingInGuides, statusList } from "@/components/help/Shared";
+import { CheckAndSignSection, EventQuestion, InvoiceSection, SignInSection, WhatHappensNext, commonQuestions, mailingInGuides, statusList } from "@/components/help/Shared";
 import signIn from "@/images/help/teacher/sign-in.png";
 import checkEmail from "@/images/help/teacher/check-email.png";
 import almostThere from "@/images/help/teacher/almost-there.png";
@@ -144,6 +144,8 @@ export default function TeacherGuidePage() {
         <p>Tap a request to see its details and open the signed PDF again at any time.</p>
         <Shot src={toAp ? requestAp : requestRequester} alt="A request's details page, with an Open signed PDF button" />
       </Section>
+
+      <InvoiceSection />
 
       <Section title="Common questions">
         <Questions

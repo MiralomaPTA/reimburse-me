@@ -18,6 +18,9 @@ export function ActionPanel({ row, email }: { row: RequestRow; email: string }) 
   const how = paidHow(row);
   const hasCategory = Boolean(String(row.budget_category ?? "").trim());
   const payment = billPay ? `bill pay confirmation ${row.check_number}` : `check #${row.check_number}`;
+  // An invoice is paid when the bank has paid the vendor: "Mark paid", not "Mark sent".
+  const invoice = how === "invoice";
+  const markSent = invoice ? "Mark paid" : "Mark sent";
   // A check can't be dated before the request was signed.
   const signed = parseDate(row.submitted_at);
   const signedDay = signed ? formatIsoDate(signed) : undefined;
@@ -54,7 +57,14 @@ export function ActionPanel({ row, email }: { row: RequestRow; email: string }) 
           ) : (
             <OnceForm action={action} label={billPay ? "Record bill pay" : "Record check"} busyLabel="Recording…" className="mt-3 space-y-3">
               <input type="hidden" name="action" value="record" />
-              {billPay && <p className="text-sm text-neutral-700">Pay only to the address and amount on the signed FO10.</p>}
+              {invoice ? (
+                <p className="text-sm text-neutral-700">
+                  Pay only the vendor and amount on the signed FO10. Before paying a vendor by ACH for the first time, or to bank details that have changed, confirm them by
+                  phone at a number you look up yourself.
+                </p>
+              ) : (
+                billPay && <p className="text-sm text-neutral-700">Pay only to the address and amount on the signed FO10.</p>
+              )}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="checkNumber" className="label">
@@ -80,13 +90,15 @@ export function ActionPanel({ row, email }: { row: RequestRow; email: string }) 
 
       {actions.includes("sent") && (
         <details className="rounded-md border border-neutral-200 p-3" open>
-          <summary className="cursor-pointer font-medium">Mark sent</summary>
-          <OnceForm action={action} label="Mark sent" busyLabel="Marking it sent…" className="mt-3 space-y-3">
+          <summary className="cursor-pointer font-medium">{markSent}</summary>
+          <OnceForm action={action} label={markSent} busyLabel={invoice ? "Marking it paid…" : "Marking it sent…"} className="mt-3 space-y-3">
             <input type="hidden" name="action" value="sent" />
-            <p className="text-sm text-neutral-700">{WHERE_IT_GOES[how]} Marking it sent makes it Paid and emails the requester.</p>
+            <p className="text-sm text-neutral-700">
+              {WHERE_IT_GOES[how]} {invoice ? "Marking it paid" : "Marking it sent"} makes it Paid and emails the requester.
+            </p>
             <div className="sm:w-1/2">
               <label htmlFor="paidDate" className="label">
-                Day it went out
+                {invoice ? "Day the vendor was paid" : "Day it went out"}
               </label>
               <input id="paidDate" name="paidDate" type="date" required defaultValue={today} min={parseDay(row.check_date) ?? undefined} max={today} className="field" />
             </div>
@@ -105,7 +117,9 @@ export function ActionPanel({ row, email }: { row: RequestRow; email: string }) 
             {row.status === "Check written" && billPay && (
               <label className="flex items-start gap-2 rounded-md bg-amber-50 p-2 text-sm font-medium text-amber-900">
                 <input type="checkbox" name="cancelled" value="1" required className="mt-1" />
-                <span>I&apos;ve cancelled the bill pay payment (confirmation {row.check_number}) at the bank, so it won&apos;t be mailed.</span>
+                <span>
+                  I&apos;ve cancelled the bill pay payment (confirmation {row.check_number}) at the bank, so it won&apos;t be {invoice ? "paid" : "mailed"}.
+                </span>
               </label>
             )}
             <label htmlFor="note" className="label">
@@ -145,6 +159,7 @@ const SENT_NOW: Record<ReturnType<typeof paidHow>, string> = {
   pickup: "Already signed by both and ready for pickup.",
   mailed: "Already signed by both and mailed.",
   "bill pay": "The bank has already mailed it.",
+  invoice: "The bank has already paid the vendor.",
 };
 
 /** The Mark sent form's reminder. */
@@ -153,4 +168,5 @@ const WHERE_IT_GOES: Record<ReturnType<typeof paidHow>, string> = {
   pickup: "The requester picks this check up from the PTA: mark it sent once it's signed by both and ready.",
   mailed: "This check is mailed to the requester.",
   "bill pay": "The bank mails this payment; mark it sent once it has.",
+  invoice: "The bank pays the vendor by bill pay or ACH; mark it paid once it has.",
 };

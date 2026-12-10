@@ -3,14 +3,15 @@ import { config } from "@/server/config";
 import { MailtoLink } from "@/components/MailtoLink";
 import { Guide, Questions, Section } from "@/components/help/Guide";
 
-const title = "Authorizing mailed checks: a guide for check signers";
+const title = "Authorizing payments: a guide for check signers";
 
 export const metadata: Metadata = { title };
 
 /**
- * Linked from the email that asks a check signer to authorize a mailed check.
- * Check signers have no account, so this is all they see of the portal
- * besides their link. Always there, whatever MAILED_CHECKS says.
+ * Linked from the email that asks a check signer to authorize a mailed check
+ * or a vendor's invoice. Check signers have no account, so this is all they
+ * see of the portal besides their link. Always there, whatever MAILED_CHECKS
+ * or INVOICE_PAYMENTS say.
  */
 export default function SignerGuidePage() {
   const ap = <MailtoLink email={config.apEmail} />;
@@ -20,9 +21,10 @@ export default function SignerGuidePage() {
       lead={
         <>
           <p>
-            When someone asks the PTA to mail their reimbursement check, the PTA&apos;s bank mails it by bill pay. Before any bill pay payment, two of the
-            PTA&apos;s check signers sign an <em>Authorization for Payment via Electronic Services</em>, the FO10. The portal fills it in from the request and
-            emails each check signer a link to sign it.
+            When someone asks the PTA to mail their reimbursement check, the PTA&apos;s bank mails it by bill pay. When someone asks the PTA to pay a
+            vendor&apos;s invoice, the PTA pays the vendor by bill pay or ACH. Before either, two of the PTA&apos;s check signers sign an{" "}
+            <em>Authorization for Payment via Electronic Services</em>, the FO10. The portal fills it in from the request and emails each check signer a link to
+            sign it.
           </p>
           <p>It takes a couple of minutes, straight from the email, on your phone or a computer. There&apos;s no account or password.</p>
         </>
@@ -50,6 +52,21 @@ export default function SignerGuidePage() {
           different from the last one that did, or when the name is different from earlier requests that went through. Requests that were sent back, or are
           still waiting, don&apos;t count. Those are how a stolen account would show. If something seems off, phone the requester (their number is on the
           page) before you sign.
+        </p>
+      </Section>
+
+      <Section title="A vendor's invoice">
+        <p>
+          Some requests ask the PTA to pay a vendor directly, like a bus company for a field trip. The subject reads like &quot;Please authorize: invoice
+          from Bay Bus Co., $850.00 (FY27-043)&quot;. The page shows the vendor to pay, its address and phone, the invoice number, the due date (marked
+          overdue once it has passed), and who asked, with their note if they left one. The invoice is in the packet where the receipts would be. Make sure
+          it&apos;s for the PTA and the amount matches it; a deposit can be less than the total.
+        </p>
+        <p>
+          For an invoice, <strong>Worth a second look</strong> appears when the PTA hasn&apos;t paid this vendor through the portal before, when the
+          vendor&apos;s address differs from its last invoice that went through, when another request has the same vendor and invoice number, or when the
+          vendor&apos;s name or email matches the requester&apos;s. Those are how a fake invoice, or one paid twice, would show. If something seems off,
+          ask the requester before you sign.
         </p>
       </Section>
 
@@ -104,8 +121,8 @@ export default function SignerGuidePage() {
             { q: "It says I've already signed.", a: "The second signature has to come from a different check signer. There's nothing more for you to do." },
             { q: "It says the request was authorized or sent back.", a: "Two other check signers got to it first, or one sent it back. Your link shows who and when." },
             {
-              q: "The requester wants the check sent somewhere else.",
-              a: "Send it back with a note. The PTA pays only to the address on the signed FO10, so a new address needs a new version, signed again by the requester and two check signers.",
+              q: "The requester wants the check sent somewhere else, or the vendor's details have changed.",
+              a: "Send it back with a note. The PTA pays only the payee, address and amount on the signed FO10, so a change needs a new version, signed again by the requester and two check signers.",
             },
             {
               q: "Why me?",

@@ -10,6 +10,9 @@ import { returnedAtOf, returnedBy } from "@/server/requests/resubmit";
 import { versionOf } from "@/server/requests/rows";
 import { formatDateTime, formatDay, parseDate } from "@/lib/dates";
 import { formatMoney, parseMoney } from "@/lib/money";
+import { invoiceTitle, isInvoiceRow, requesterLabel } from "@/lib/invoice";
+import { formatAddress } from "@/lib/mailing";
+import { dueLabel } from "@/server/email/templates";
 import { StatusBadge } from "@/components/StatusBadge";
 import { ActionPanel } from "./ActionPanel";
 
@@ -76,6 +79,7 @@ export default async function ApRequestPage(props: PageProps<"/ap/[id]">) {
   const emailFailed = query.emailed === "0";
   const problem = typeof query.problem === "string" ? (PROBLEMS[query.problem] ?? null) : null;
   const billPay = paidByBillPay(row);
+  const invoice = isInvoiceRow(row);
 
   return (
     <div className="space-y-6">
@@ -90,7 +94,7 @@ export default async function ApRequestPage(props: PageProps<"/ap/[id]">) {
         </div>
         <p className="text-neutral-600">{row.purpose}</p>
         <p className="text-sm text-neutral-500">
-          {row.payee_name} · {row.requester_email}
+          {invoice ? `${invoiceTitle(row.payee_name)} · asked by ${requesterLabel(row)}` : row.payee_name} · {row.requester_email}
         </p>
       </div>
 
@@ -103,7 +107,7 @@ export default async function ApRequestPage(props: PageProps<"/ap/[id]">) {
 
       {mail?.kind === "problem" && (
         <div className="rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-          <div className="font-medium">Mailed check: pay only to the address and amount on the signed FO10</div>
+          <div className="font-medium">{invoice ? "Invoice: pay only the vendor and amount on the signed FO10" : "Mailed check: pay only to the address and amount on the signed FO10"}</div>
           <p className="mt-1">{mail.problem}</p>
         </div>
       )}
@@ -115,10 +119,25 @@ export default async function ApRequestPage(props: PageProps<"/ap/[id]">) {
       )}
       {mail?.kind === "signed" && (
         <div className={`rounded-md border p-4 text-sm ${mail.differences.length ? "border-amber-300 bg-amber-50 text-amber-950" : "border-teal-300 bg-teal-50 text-teal-950"}`}>
-          <div className="font-medium">
-            Mailed check: {formatMoney(mail.amountCents)} to {mail.address}
-          </div>
-          <p className="mt-1">As signed. Pay only to the address and amount on the signed FO10; a change of address needs a new version.</p>
+          {mail.invoice ? (
+            <>
+              <div className="font-medium">
+                Invoice: {formatMoney(mail.amountCents)} to {mail.invoice.vendorName}, {mail.address}
+                {mail.invoice.invoiceNumber ? `, invoice ${mail.invoice.invoiceNumber}` : ""}
+              </div>
+              <p className="mt-1">
+                As signed. Pay only the vendor and amount on the signed FO10; a change to either needs a new version. Before paying a vendor by ACH for the first time, or to
+                bank details that have changed, confirm them by phone at a number you look up yourself.
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="font-medium">
+                Mailed check: {formatMoney(mail.amountCents)} to {mail.address}
+              </div>
+              <p className="mt-1">As signed. Pay only to the address and amount on the signed FO10; a change of address needs a new version.</p>
+            </>
+          )}
           {mail.differences.length > 0 && (
             <ul className="mt-2 list-disc space-y-1 pl-5 font-medium">
               {mail.differences.map((d) => (
@@ -171,15 +190,34 @@ export default async function ApRequestPage(props: PageProps<"/ap/[id]">) {
         <Row label="Signed by the requester" value={dateTime(row.submitted_at)} />
         {reached && reached.getTime() !== parseDate(row.submitted_at)?.getTime() ? <Row label="Reached AP" value={formatDateTime(reached)} /> : null}
         {age ? <Row label="Waiting" value={age === "today" ? "Since today" : age} /> : null}
-        <Row label="Name" value={row.payee_name} />
+        <Row label={invoice ? "Requester" : "Name"} value={requesterLabel(row)} />
         <Row label="Email" value={row.requester_email} />
-        <Row label="Phone" value={row.phone} />
+        {!invoice && <Row label="Phone" value={row.phone} />}
         <Row label="PTA position" value={row.pta_position} />
-        <Row label="Check" value={checkDelivery(row, mail?.kind === "before-bill-pay")} />
-        <Row label="Line items" value={`${row.line_count}, ${row.receipt_count} receipt${Number(row.receipt_count) === 1 ? "" : "s"}`} />
-        <Row label="Total expense" value={money(row.total_expense)} />
+        {invoice ? (
+          <>
+            <Row label="Vendor" value={row.payee_name} />
+            <Row label="Vendor's address" value={formatAddress({ address: row.address, cityStateZip: row.city_zip })} />
+            <Row label="Vendor phone" value={row.phone} />
+            {row.vendor_email ? <Row label="Vendor email" value={row.vendor_email} /> : null}
+            <Row label="Invoice number" value={row.invoice_number || "None given"} />
+            {row.due_date ? <Row label="Due" value={dueLabel(row.due_date)} /> : null}
+            {row.requester_note ? <Row label="Requester's note" value={row.requester_note} /> : null}
+            <Row label="Payment" value="Invoice, by bill pay or ACH" />
+          </>
+        ) : (
+          <Row label="Check" value={checkDelivery(row, mail?.kind === "before-bill-pay")} />
+        )}
+        {invoice ? (
+          <Row label="Invoice files" value={String(row.receipt_count)} />
+        ) : (
+          <>
+            <Row label="Line items" value={`${row.line_count}, ${row.receipt_count} receipt${Number(row.receipt_count) === 1 ? "" : "s"}`} />
+            <Row label="Total expense" value={money(row.total_expense)} />
+          </>
+        )}
         {parseMoney(String(row.donation_to_pta ?? "")) ? <Row label="Donated to PTA" value={money(row.donation_to_pta)} /> : null}
-        <Row label="Reimbursement claimed" value={money(row.reimbursement_claimed)} />
+        <Row label={invoice ? "Amount to pay" : "Reimbursement claimed"} value={money(row.reimbursement_claimed)} />
         {row.funding ? <Row label="Paid from" value={row.funding} /> : null}
         {row.event ? <Row label="Event" value={row.event} /> : null}
         {chairLine(row) ? <Row label="Budget Steward" value={chairLine(row)!} /> : null}
@@ -193,7 +231,7 @@ export default async function ApRequestPage(props: PageProps<"/ap/[id]">) {
         {row.check_date ? (
           <Row label={billPay ? "Bill pay set up" : "Check dated"} value={`${formatDay(row.check_date)}${row.check_written_by ? `, by ${row.check_written_by}` : ""}`} />
         ) : null}
-        {row.paid_date ? <Row label="Paid (went out)" value={`${formatDay(row.paid_date)}${row.paid_by ? `, marked by ${row.paid_by}` : ""}`} /> : null}
+        {row.paid_date ? <Row label={invoice ? "Paid (vendor paid)" : "Paid (went out)"} value={`${formatDay(row.paid_date)}${row.paid_by ? `, marked by ${row.paid_by}` : ""}`} /> : null}
         {row.notes.trim() ? <Row label="Notes" value={row.notes} /> : null}
       </dl>
 

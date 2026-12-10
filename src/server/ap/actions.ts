@@ -1,4 +1,5 @@
 import type { Adapters, RequestRow, RequestStatus } from "@/server/adapters/types";
+import { isInvoice, isInvoiceRow, requesterLabel } from "@/lib/invoice";
 import { paidByBillPay } from "@/server/ap/mailed";
 import { config } from "@/server/config";
 import { apReturnedEmail, paidEmail, type PaidHow } from "@/server/email/templates";
@@ -59,6 +60,7 @@ export const isOwnRequest = (row: Pick<RequestRow, "requester_email">, email: st
 export { paidByBillPay };
 
 export function paidHow(row: RequestRow): PaidHow {
+  if (isInvoiceRow(row)) return "invoice";
   if (row.check_delivery === "mail") return paidByBillPay(row) ? "bill pay" : "mailed";
   return row.check_delivery === "pickup" ? "pickup" : "mailbox";
 }
@@ -172,13 +174,14 @@ export async function returnRequest(input: StepInput & { note: string; linkBase:
     const mail = apReturnedEmail({
       requestId: before.request_id,
       version: versionOf(before),
-      payeeName: before.payee_name,
+      payeeName: requesterLabel(before),
       amountCents: parseMoney(String(before.reimbursement_claimed ?? "")) ?? 0,
       note,
       linkBase: input.linkBase,
       // The chair signs the new version again when they signed this one, and a bill pay check needs both check signers again.
       chairEvent: before.chair_step === "Signed" ? before.event : "",
       mailed: paidByBillPay(before),
+      invoice: isInvoiceRow(before),
       voided: before.status === "Check written",
       // A request from before the portal kept its JSON can't be refilled: the requester starts a new one.
       canFix: Boolean(String(before.request_file_id ?? "").trim()),
@@ -247,13 +250,16 @@ export async function markSent(input: StepInput & { paidDate: string }, adapters
 async function emailPaid(row: RequestRow, adapters: Adapters): Promise<boolean> {
   try {
     const how = paidHow(row);
-    let amountCents: number | null = how === "bill pay" ? null : (parseMoney(String(row.reimbursement_claimed ?? "")) ?? 0);
+    const signed = how === "bill pay" || how === "invoice";
+    let amountCents: number | null = signed ? null : (parseMoney(String(row.reimbursement_claimed ?? "")) ?? 0);
     let address: string | undefined;
-    if (how === "bill pay") {
+    let invoice: { vendorName: string; invoiceNumber: string } | undefined;
+    if (signed) {
       try {
         const stored = await loadCheckedRequest(adapters.files, row);
         address = formatAddress(stored.request);
         amountCents = totals(stored.request).reimbursementCents;
+        if (isInvoice(stored.request)) invoice = { vendorName: stored.request.vendorName, invoiceNumber: stored.request.invoiceNumber };
       } catch (error) {
         console.error(`[ap paid] ${row.request_id}'s request JSON couldn't be checked, so the Paid email leaves out the address and amount:`, error);
       }
@@ -261,12 +267,13 @@ async function emailPaid(row: RequestRow, adapters: Adapters): Promise<boolean> 
     const mail = paidEmail({
       requestId: row.request_id,
       version: versionOf(row),
-      payeeName: row.payee_name,
+      payeeName: requesterLabel(row),
       amountCents,
       how,
       checkNumber: row.check_number,
       paidDate: row.paid_date,
       address,
+      invoice,
     });
     await adapters.mailer.send({ to: [row.requester_email], replyTo: config.apEmail, subject: mail.subject, text: mail.text });
     return true;

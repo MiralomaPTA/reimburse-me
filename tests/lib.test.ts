@@ -157,6 +157,14 @@ describe("draftHasWork", () => {
     expect(draftHasWork(withItem({ receipts: [{ status: "done", fileId: "f1" }] }))).toBe(true);
     expect(draftHasWork(withItem({ receipts: [{ status: "uploading" }] }))).toBe(false);
   });
+  it("counts an invoice's vendor, number, amount or file, but not the choice alone", () => {
+    const invoice = { ...opened, payee: "vendor", vendorName: "", invoiceNumber: "", invoice: { description: "", amount: "", receipts: [] } };
+    expect(draftHasWork(JSON.stringify(invoice))).toBe(false);
+    expect(draftHasWork(JSON.stringify({ ...invoice, vendorName: "Bay Bus Co." }))).toBe(true);
+    expect(draftHasWork(JSON.stringify({ ...invoice, invoiceNumber: "1042" }))).toBe(true);
+    expect(draftHasWork(JSON.stringify({ ...invoice, invoice: { ...invoice.invoice, amount: "850" } }))).toBe(true);
+    expect(draftHasWork(JSON.stringify({ ...invoice, invoice: { ...invoice.invoice, receipts: [{ status: "done", fileId: "f1" }] } }))).toBe(true);
+  });
 });
 
 describe("status labels", () => {

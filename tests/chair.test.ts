@@ -104,6 +104,8 @@ describe("the event chair step", () => {
     expect(toAp.text).toContain(`Signed by the Fun Run Budget Steward: Lillie Coit <${LILLIE}>`);
     expect(toAp.text).toContain("Budget Steward's note: Water station");
     expect(toAp.text).toContain(`SHA-256: ${result.sha256}`);
+    // AP opens it on their own page; the requester's page is the requester's alone.
+    expect(toAp.text).toContain(`/ap/${requestId}`);
     expect(toAp.attachments?.[0].filename).toBe(`${requestId}-cosigned.pdf`);
     expect(mailer.to(ME)[0].text).toContain("the Fun Run Budget Steward signed your request, and it was sent to the PTA's accounts payable team");
     expect(mailer.to(LILLIE)[0].subject).toBe(`Signed: Fun Run reimbursement for Pat Teacher (${requestId})`);
