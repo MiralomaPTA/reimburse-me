@@ -143,11 +143,11 @@
     "approved_by": "admin",
     "last_link_at": "",
     "signed_in_at": "",
-    "note": "Staff with their own stipend: chooses Stipend or Not from a stipend. Mailed checks switched on (mailed_checks: yes), so offered \"Mail it to me\" during the pilot once CHECK_SIGNERS and BILL_PAY_ACCOUNTS are set.",
+    "note": "Staff with their own stipend: chooses Stipend or Not from a stipend. Mailed checks and invoices switched on (mailed_checks and invoice_payments: yes), so offered \"Mail it to me\" and \"A vendor, for an invoice\" during the pilots once CHECK_SIGNERS and BILL_PAY_ACCOUNTS are set.",
     "grade": "",
     "stipend": "300",
     "mailed_checks": "yes",
-    "invoice_payments": ""
+    "invoice_payments": "yes"
   },
   {
     "email": "volunteer@example.org",
@@ -158,10 +158,10 @@
     "approved_by": "admin",
     "last_link_at": "",
     "signed_in_at": "",
-    "note": "Approved volunteer with no stipend: never asked which stipend. Chairs the Book Fair in the Events examples. Invoices switched on (invoice_payments: yes), so offered \"A vendor, for an invoice\" during the pilot once CHECK_SIGNERS and BILL_PAY_ACCOUNTS are set.",
+    "note": "Approved volunteer with no stipend: never asked which stipend. Chairs the Book Fair in the Events examples.",
     "grade": "",
     "stipend": "",
     "mailed_checks": "",
-    "invoice_payments": "yes"
+    "invoice_payments": ""
   }
 ]

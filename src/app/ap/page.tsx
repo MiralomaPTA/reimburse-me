@@ -9,7 +9,7 @@ import { versionOf } from "@/server/requests/rows";
 import { formatDateShort, parseDate } from "@/lib/dates";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { StatusBadge } from "@/components/StatusBadge";
-import { invoiceTitle, isInvoiceRow, requesterNameOf } from "@/lib/invoice";
+import { invoiceTitle, isInvoiceRow, requesterLabel } from "@/lib/invoice";
 import { dueLabel } from "@/server/email/templates";
 import { statusLabel } from "@/lib/status-label";
 
@@ -121,7 +121,7 @@ export default async function ApPage(props: PageProps<"/ap">) {
                   <div className="mt-0.5 text-sm text-neutral-500">
                     {[
                       row.request_id,
-                      requesterNameOf(row) || row.requester_email,
+                      requesterLabel(row),
                       submitted ? `signed ${formatDateShort(submitted)}` : "",
                       row.event,
                       row.budget_category || "No category",

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getAdapters } from "@/server/adapters";
 import { requireApprovedSession } from "@/server/auth/session";
 import { isAp } from "@/server/auth/roles";
+import { requesterStatusLabel } from "@/server/ap/mailed";
 import { invoicesOffered } from "@/server/requests/mailing";
 import { currentFunding } from "@/server/requests/stipends";
 import { formatDateTime } from "@/lib/dates";
@@ -59,7 +60,7 @@ export default async function RequestsPage() {
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
                   <span className="font-medium">{formatMoney(parseMoney(row.reimbursement_claimed) ?? 0)}</span>
-                  <StatusBadge status={row.status} />
+                  <StatusBadge status={row.status} label={requesterStatusLabel(row)} />
                 </div>
               </Link>
             </li>

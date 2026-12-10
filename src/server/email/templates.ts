@@ -201,7 +201,7 @@ export function apSubmissionEmail(input: SubmissionEmailInput): { subject: strin
       "",
       ...summary(input),
       "",
-      `Open the portal: ${input.linkBase}/requests/${input.requestId}`,
+      `Open the portal: ${input.linkBase}/ap/${input.requestId}`,
     ].join("\n"),
   };
 }
@@ -609,7 +609,7 @@ export function apAuthorizedEmail(input: SubmissionEmailInput & { signers: Signe
       "",
       ...summary(input),
       "",
-      `Open the portal: ${input.linkBase}/requests/${input.requestId}`,
+      `Open the portal: ${input.linkBase}/ap/${input.requestId}`,
     ].join("\n"),
   };
 }

@@ -44,7 +44,8 @@ describe("submitRequest", () => {
     expect(files.files.get(result.pdfFileId)?.folderPath).toEqual(["requests", fiscalYearLabel(new Date()), result.requestId]);
     expect(mailer.sent.map((m) => m.to)).toEqual([[config.apEmail], [ME]]);
     expect(mailer.sent[0].replyTo).toBe(ME);
-    expect(mailer.sent[0].text).toContain(`https://portal.example/requests/${result.requestId}`);
+    // AP's link is to AP's page for the request; the requester's page is the requester's alone.
+    expect(mailer.sent[0].text).toContain(`https://portal.example/ap/${result.requestId}`);
     expect(mailer.sent[0].attachments?.[0].filename).toBe(`${result.requestId}.pdf`);
     expect(result.funding.stipends.find((s) => s.id === "grade:2")).toMatchObject({ usedCents: 1000, remainingCents: 119000 });
     expect(mailer.sent[0].text).toContain("Paid from: Grade 2 stipend (shared by grade 2 teachers): $1,200.00, $10.00 claimed including this request, $1,190.00 left");

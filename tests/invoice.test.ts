@@ -3,16 +3,17 @@ import { PDFDocument } from "pdf-lib";
 import type { MailMessage, RequestRow, UserRecord } from "@/server/adapters/types";
 import { config } from "@/server/config";
 import { recordPayment } from "@/server/ap/actions";
+import { requesterStatusLabel } from "@/server/ap/mailed";
 import { requestsCsv } from "@/server/ap/csv";
 import { sha256 } from "@/server/hash";
 import { lockTiming } from "@/server/requests/lock";
 import { invoiceRefusal, MailingError } from "@/server/requests/mailing";
 import { profileFrom } from "@/server/requests/profile";
 import { resubmitRequest } from "@/server/requests/resubmit";
-import { fo10Details, invoiceFlags, signAsSigner } from "@/server/requests/signers";
+import { fo10Details, invoiceFlags, resendToSigners, signAsSigner } from "@/server/requests/signers";
 import type { StoredRequest } from "@/server/requests/stored";
 import { submitRequest } from "@/server/requests/submit";
-import { invoiceLine, invoiceRowCells, isOverdue, requesterNameOf, sameInvoice, vendorProblems, type VendorFields } from "@/lib/invoice";
+import { invoiceLine, invoiceRowCells, isOverdue, requesterLabel, requesterNameOf, sameInvoice, vendorProblems, type VendorFields } from "@/lib/invoice";
 import { paymentLabel, requestInputSchema, type RequestInput } from "@/lib/request-schema";
 import { apRow, jpeg, ME, NOT_INVOICE, request, session, teacher, world } from "./support";
 
@@ -173,6 +174,19 @@ describe("the form's memory", () => {
     expect(profileFrom([paid], true)).toMatchObject({ payeeName: "Pat Q. Teacher", phone: "", checkDelivery: "mailbox", address: "" });
     expect(requesterNameOf(paid)).toBe("Pat Q. Teacher");
     expect(requesterNameOf(own)).toBe("Pat Teacher");
+    // A requester_name cleared in the Sheet never turns the vendor into the requester.
+    const cleared = { ...paid, requester_email: ME, requester_name: "" };
+    expect(requesterNameOf(cleared)).toBe("");
+    expect(requesterLabel(cleared)).toBe(ME);
+    expect(profileFrom([cleared], true)).toMatchObject({ payeeName: "", phone: "", address: "" });
+  });
+
+  it("shows the requester Payment set up, not Check written, for an invoice or a check mailed by bill pay", () => {
+    const written = { status: "Check written", check_number: "4821", request_file_id: "json-1", signers_step: "Signed" } as const;
+    expect(requesterStatusLabel(apRow({ ...written, kind: "invoice" }))).toBe("Payment set up");
+    expect(requesterStatusLabel(apRow({ ...written, check_delivery: "mail" }))).toBe("Payment set up");
+    expect(requesterStatusLabel(apRow({ ...written, check_delivery: "mailbox" }))).toBe("Check written");
+    expect(requesterStatusLabel(apRow({ status: "Awaiting chair", kind: "invoice" }))).toBe("Awaiting Budget Steward");
   });
 
   it("finds the requester's other requests for the same invoice, ignoring case and punctuation, but not returned ones", () => {
@@ -244,6 +258,23 @@ describe("paying an invoice", () => {
     expect(toCoit.text).toContain("The PTA hasn't paid Bay Bus Co. through the portal before.");
     expect(mailer.to(NORTON)).toHaveLength(1);
     expect(mailer.to(ALIOTO)).toHaveLength(1);
+  }, 30_000);
+
+  it("flags another requester's request for the same invoice in the first email and in a resend", async () => {
+    const { submit, log, mailer, adapters } = await setup();
+    // Someone else's request for the same invoice, already paid.
+    log.rows.push(
+      apRow({ request_id: "FY27-000", requester_email: "someone@example.org", submitted_at: "2026-10-01T00:00:00Z", kind: "invoice", status: "Paid", signers_step: "Signed", payee_name: "Bay Bus Co.", address: VENDOR.address, city_zip: VENDOR.cityStateZip, invoice_number: "1042" }),
+    );
+    const { requestId } = await submit();
+    const flagged = ["Invoice 1042 from Bay Bus Co. is also on FY27-000."];
+    const flagsIn = (mail: MailMessage) => flagged.concat("The PTA hasn't paid Bay Bus Co. through the portal before.").filter((flag) => mail.text.includes(flag));
+    expect(flagsIn(mailer.to(COIT)[0])).toEqual(flagged);
+    mailer.sent = [];
+    // A day later the requester resends to everyone; the reminder flags what the first email did.
+    await resendToSigners({ requestId, requesterEmail: ME, linkBase: "https://portal.example", now: new Date(Date.now() + 25 * 3_600_000) }, adapters);
+    expect(mailer.to(COIT)[0].subject).toMatch(/^Reminder: please authorize: invoice from Bay Bus Co./);
+    expect(flagsIn(mailer.to(COIT)[0])).toEqual(flagged);
   }, 30_000);
 
   it("won't let a signer sign under the vendor's name or the requester's", async () => {

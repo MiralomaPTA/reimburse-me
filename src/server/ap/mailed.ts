@@ -5,6 +5,7 @@ import { formatAddress, sameAddress } from "@/lib/mailing";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { totals } from "@/lib/request-schema";
 import { isInvoice, rowNeedsSigners, sameName } from "@/lib/invoice";
+import { statusLabel } from "@/lib/status-label";
 
 /**
  * A mailed check or an invoice on the dashboard. AP pays only the payee,
@@ -57,6 +58,14 @@ export function mailedBeforeBillPay(row: RequestRow): boolean {
 
 /** Paid through the bank's bill pay: a mailed check from since bill pay began, or an invoice. A check mailed before then was a paper check. */
 export const paidByBillPay = (row: RequestRow) => rowNeedsSigners(row) && !mailedBeforeBillPay(row);
+
+/**
+ * The status in the requester's words. Check written means a check waiting for
+ * its second signature, except for bill pay, where the PTA has set the payment
+ * up with its bank: the requester sees "Payment set up". AP's pages keep the
+ * Sheet's status.
+ */
+export const requesterStatusLabel = (row: RequestRow) => (row.status === "Check written" && paidByBillPay(row) ? "Payment set up" : statusLabel(row.status));
 
 /** The mailed check's or invoice's address and amount as signed, or why they can't be shown; null for a request that's neither. */
 export async function mailedCheck(row: RequestRow, files: FileStore): Promise<MailedCheck | null> {

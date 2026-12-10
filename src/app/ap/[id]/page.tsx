@@ -10,7 +10,7 @@ import { returnedAtOf, returnedBy } from "@/server/requests/resubmit";
 import { versionOf } from "@/server/requests/rows";
 import { formatDateTime, formatDay, parseDate } from "@/lib/dates";
 import { formatMoney, parseMoney } from "@/lib/money";
-import { invoiceTitle, isInvoiceRow, requesterNameOf } from "@/lib/invoice";
+import { invoiceTitle, isInvoiceRow, requesterLabel } from "@/lib/invoice";
 import { formatAddress } from "@/lib/mailing";
 import { dueLabel } from "@/server/email/templates";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -94,7 +94,7 @@ export default async function ApRequestPage(props: PageProps<"/ap/[id]">) {
         </div>
         <p className="text-neutral-600">{row.purpose}</p>
         <p className="text-sm text-neutral-500">
-          {invoice ? `${invoiceTitle(row.payee_name)} · asked by ${requesterNameOf(row)}` : row.payee_name} · {row.requester_email}
+          {invoice ? `${invoiceTitle(row.payee_name)} · asked by ${requesterLabel(row)}` : row.payee_name} · {row.requester_email}
         </p>
       </div>
 
@@ -190,7 +190,7 @@ export default async function ApRequestPage(props: PageProps<"/ap/[id]">) {
         <Row label="Signed by the requester" value={dateTime(row.submitted_at)} />
         {reached && reached.getTime() !== parseDate(row.submitted_at)?.getTime() ? <Row label="Reached AP" value={formatDateTime(reached)} /> : null}
         {age ? <Row label="Waiting" value={age === "today" ? "Since today" : age} /> : null}
-        <Row label={invoice ? "Requester" : "Name"} value={requesterNameOf(row)} />
+        <Row label={invoice ? "Requester" : "Name"} value={requesterLabel(row)} />
         <Row label="Email" value={row.requester_email} />
         {!invoice && <Row label="Phone" value={row.phone} />}
         <Row label="PTA position" value={row.pta_position} />

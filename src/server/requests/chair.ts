@@ -17,7 +17,7 @@ import { formatDateTime, formatMonthDay, parseDate } from "@/lib/dates";
 import { eventBudget, findEvent, parseEvents, type EventBudget, type PtaEvent } from "@/lib/events";
 import { parseMoney } from "@/lib/money";
 import type { RequestInput, SignatureInput } from "@/lib/request-schema";
-import { isInvoice, isInvoiceRow, needsSigners, requesterNameOf, rowNeedsSigners } from "@/lib/invoice";
+import { isInvoice, isInvoiceRow, needsSigners, requesterLabel, requesterNameOf, rowNeedsSigners } from "@/lib/invoice";
 
 /**
  * The event chair's step. A request for an event goes to its chairs before it
@@ -245,7 +245,7 @@ export async function signAsChair(input: ChairSignInput, adapters: Adapters): Pr
       version: versionOf(row),
       chairLine: stored.packet.chairLine,
       event,
-      payeeName: requesterNameOf(row),
+      payeeName: requesterLabel(row),
       name: input.name,
       signature: toPacketSignature(input.signature),
       signedAt,
@@ -329,7 +329,7 @@ export async function signAsChair(input: ChairSignInput, adapters: Adapters): Pr
       requestId,
       version: versionOf(row),
       event,
-      payeeName: requesterNameOf(row),
+      payeeName: requesterLabel(row),
       sha256: packet.sha256,
       mailed,
       vendorName: isInvoice(stored.request) ? stored.request.vendorName : undefined,
@@ -386,7 +386,7 @@ export async function sendBackAsChair(input: ChairSendBackInput, adapters: Pick<
       requestId: row.request_id,
       version: versionOf(row),
       event: row.event,
-      payeeName: requesterNameOf(row),
+      payeeName: requesterLabel(row),
       amountCents: parseMoney(row.reimbursement_claimed) ?? 0,
       chairEmail: chair,
       note,

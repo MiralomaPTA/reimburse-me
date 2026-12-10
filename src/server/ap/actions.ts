@@ -1,5 +1,5 @@
 import type { Adapters, RequestRow, RequestStatus } from "@/server/adapters/types";
-import { isInvoice, isInvoiceRow, requesterNameOf } from "@/lib/invoice";
+import { isInvoice, isInvoiceRow, requesterLabel } from "@/lib/invoice";
 import { paidByBillPay } from "@/server/ap/mailed";
 import { config } from "@/server/config";
 import { apReturnedEmail, paidEmail, type PaidHow } from "@/server/email/templates";
@@ -174,7 +174,7 @@ export async function returnRequest(input: StepInput & { note: string; linkBase:
     const mail = apReturnedEmail({
       requestId: before.request_id,
       version: versionOf(before),
-      payeeName: requesterNameOf(before),
+      payeeName: requesterLabel(before),
       amountCents: parseMoney(String(before.reimbursement_claimed ?? "")) ?? 0,
       note,
       linkBase: input.linkBase,
@@ -267,7 +267,7 @@ async function emailPaid(row: RequestRow, adapters: Adapters): Promise<boolean> 
     const mail = paidEmail({
       requestId: row.request_id,
       version: versionOf(row),
-      payeeName: requesterNameOf(row),
+      payeeName: requesterLabel(row),
       amountCents,
       how,
       checkNumber: row.check_number,

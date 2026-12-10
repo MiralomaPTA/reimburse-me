@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getAdapters } from "@/server/adapters";
 import { requireApprovedSession } from "@/server/auth/session";
 import { paidByBillPay, paidHow } from "@/server/ap/actions";
+import { requesterStatusLabel } from "@/server/ap/mailed";
 import { config } from "@/server/config";
 import { dueLabel, paidLine } from "@/server/email/templates";
 import { chairSending, type ChairSending, type ResendProblem } from "@/server/requests/chair";
@@ -12,7 +13,7 @@ import { authorizedSending, signerSending, type AuthorizedResendProblem, type Si
 import { formatDateTime, formatDay, formatMonthDay, parseDate } from "@/lib/dates";
 import { parseEvents } from "@/lib/events";
 import { formatAddress } from "@/lib/mailing";
-import { invoiceTitle, isInvoiceRow, requesterNameOf } from "@/lib/invoice";
+import { invoiceTitle, isInvoiceRow, requesterLabel, rowNeedsSigners } from "@/lib/invoice";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { MailtoLink } from "@/components/MailtoLink";
 import { PostButton } from "@/components/PostButton";
@@ -56,7 +57,7 @@ export default async function RequestPage(props: PageProps<"/requests/[id]">) {
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold">{row.request_id}</h1>
-          <StatusBadge status={row.status} />
+          <StatusBadge status={row.status} label={requesterStatusLabel(row)} />
         </div>
         <p className="text-neutral-600">{row.purpose}</p>
         {invoice && <p className="text-sm text-neutral-500">{invoiceTitle(row.payee_name)}</p>}
@@ -133,7 +134,7 @@ export default async function RequestPage(props: PageProps<"/requests/[id]">) {
       <dl className="card grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
         <Row label="Submitted" value={formatDateTime(new Date(row.submitted_at))} />
         {versionOf(row) > 1 ? <Row label="Version" value={`${versionOf(row)}, signed again after it was sent back`} /> : null}
-        <Row label="Name" value={requesterNameOf(row)} />
+        <Row label="Name" value={requesterLabel(row)} />
         <Row label="PTA position" value={row.pta_position} />
         {invoice ? (
           <>
@@ -249,7 +250,12 @@ function AwaitingChair({ row, sending, resent, problem }: { row: RequestRow; sen
         <p>
           Sent to {reached.join(", ")}
           {sentAt ? ` on ${formatDateTime(sentAt)}` : ""}. Once they sign the form&apos;s VP/Chairman line,{" "}
-          {config.sendPacketsTo === "ap" ? "it goes to the PTA by itself." : "you'll get the co-signed PDF by email to forward to the PTA."}
+          {/* A mailed check or an invoice goes on to the check signers, whatever SEND_PACKETS_TO says, and reaches AP only once two have signed. */}
+          {rowNeedsSigners(row)
+            ? "it goes to two of the PTA's check signers, then to the PTA by itself."
+            : config.sendPacketsTo === "ap"
+              ? "it goes to the PTA by itself."
+              : "you'll get the co-signed PDF by email to forward to the PTA."}
         </p>
       ) : (
         <p>

@@ -219,7 +219,7 @@ export function commonQuestions(exampleId: string) {
           The PTA has written your check. Every PTA check needs two signatures, so it&apos;s waiting for the second one. You&apos;ll get an email when it goes
           out.
           {mailingInGuides()
-            ? " If your check is being mailed, the request page also says \"Payment set up\": there's no second signature to wait for. The PTA has set up the payment with its bank, and you'll get an email once the bank has mailed it."
+            ? " If your check is being mailed, it says \"Payment set up\" instead: there's no second signature to wait for. The PTA has set up the payment with its bank, and you'll get an email once the bank has mailed it."
             : ""}
         </>
       ),

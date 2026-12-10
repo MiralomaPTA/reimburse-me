@@ -252,8 +252,12 @@ function loadDraft(email: string, requester: Requester, scope = ""): FormState |
 const changeLine = (form: FormState, key: string, change: (item: ItemState) => ItemState): FormState =>
   form.invoice.key === key ? { ...form, invoice: change(form.invoice) } : { ...form, items: form.items.map((item) => (item.key === key ? change(item) : item)) };
 
-/** The texts the event is guessed from: the purpose and every line's description. */
-const describedIn = (form: FormState) => [form.purpose, ...form.items.map((item) => item.description)];
+/**
+ * The texts the event is guessed from: the purpose and every line's
+ * description, or for an invoice the purpose alone. The receipts' lines kept
+ * while the vendor is chosen aren't part of the invoice.
+ */
+const describedIn = (form: FormState) => (form.payee === "vendor" ? [form.purpose] : [form.purpose, ...form.items.map((item) => item.description)]);
 
 /**
  * The event the request is for: the one picked by hand, else the one event
@@ -548,6 +552,8 @@ function RequestForm({
   const latestProfile = useRef<Profile | null>(profile);
   // ...and counts it against the stipend it came from.
   const [funding, setFunding] = useState<FundingOptions>(initialFunding);
+  // ...and warns if the same invoice is entered again.
+  const [knownInvoices, setKnownInvoices] = useState<InvoiceRowCells[]>(ownInvoices);
   const [step, setStep] = useState<Step>("form");
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState<null | "preview" | "submit">(null);
@@ -639,7 +645,7 @@ function RequestForm({
   );
 
   // Another of the requester's own requests for this invoice; a warning, never a block.
-  const already = vendor ? sameInvoice(ownInvoices, { vendorName: form.vendorName, invoiceNumber: form.invoiceNumber }, fix?.requestId ?? "") : [];
+  const already = vendor ? sameInvoice(knownInvoices, { vendorName: form.vendorName, invoiceNumber: form.invoiceNumber }, fix?.requestId ?? "") : [];
 
   async function preview() {
     const { input, problems: found } = toRequestInput(form, funding.stipends, requester, events, mailing, invoices, !!fix);
@@ -724,6 +730,10 @@ function RequestForm({
               cityStateZip: mailed ? requestInput.cityStateZip : form.cityStateZip,
             };
       if (body.funding) setFunding(body.funding);
+      if (invoice && !fix) {
+        const sent: InvoiceRowCells = { request_id: body.requestId, status: body.chair ? "Awaiting chair" : "Awaiting signers", kind: "invoice", payee_name: requestInput.vendorName, invoice_number: requestInput.invoiceNumber };
+        setKnownInvoices((rows) => [...rows, sent]);
+      }
       setResult({
         requestId: body.requestId,
         version: body.version ?? 1,

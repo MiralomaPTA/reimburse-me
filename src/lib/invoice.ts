@@ -91,9 +91,17 @@ export const needsSigners = (request: { kind?: string; checkDelivery?: string })
 /** needsSigners, for a row of the Requests tab. */
 export const rowNeedsSigners = (row: { kind?: string; check_delivery?: string }) => row.check_delivery === "mail" || isInvoiceRow(row);
 
-/** Who asked, on a row: an invoice's `requester_name`, since its `payee_name` is the vendor's. */
+/**
+ * Who asked, on a row: an invoice's `requester_name`, since its `payee_name`
+ * is the vendor's. Blank when that cell was cleared in the Sheet: never the
+ * vendor's name, which would then greet the requester and prefill their form.
+ */
 export const requesterNameOf = (row: { kind?: string; payee_name: string; requester_name?: string }) =>
-  isInvoiceRow(row) ? String(row.requester_name ?? "").trim() || row.payee_name : row.payee_name;
+  isInvoiceRow(row) ? String(row.requester_name ?? "").trim() : row.payee_name;
+
+/** The requester's name for an email or a list, or their email when an invoice's name cell was cleared. */
+export const requesterLabel = (row: { kind?: string; payee_name: string; requester_name?: string; requester_email: string }) =>
+  requesterNameOf(row) || row.requester_email;
 
 /** "Invoice: Bay Bus Co.", how lists show an invoice. */
 export const invoiceTitle = (vendorName: string) => `Invoice: ${oneLine(vendorName)}`;

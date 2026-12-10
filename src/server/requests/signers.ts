@@ -115,8 +115,9 @@ const wentThrough = (r: RequestRow) => r.status === "Approved" || r.status === "
 
 /**
  * The signs of an account that's been taken over, which matter more once a
- * check can be mailed anywhere. `rows` may be the whole log: only the
- * requester's requests that went through before this one count.
+ * check can be mailed anywhere. `rows` must be the whole log: a mailed check
+ * counts only the requester's requests that went through before this one, but
+ * an invoice's flags (`invoiceFlags`) read everyone's.
  */
 export function signerFlags(
   row: Pick<RequestRow, "request_id" | "submitted_at" | "requester_email">,
@@ -294,7 +295,8 @@ export async function sendToSigners(
     const [packetBytes, fo10, flags, first] = await Promise.all([
       input.packetBytes ?? verifiedFile(adapters.files, row.request_id, `${packet.kind} packet`, packet.fileId, packet.sha256),
       input.fo10Bytes ?? currentFo10(row, stored, adapters.files),
-      input.flags ?? adapters.log.listByEmail(row.requester_email).then((rows) => signerFlags(row, stored.request, rows)),
+      // The whole log: an invoice's flags read everyone's requests, not just the requester's.
+      input.flags ?? adapters.log.list().then((rows) => signerFlags(row, stored.request, rows)),
       input.first !== undefined ? input.first : firstIfSigned(adapters.signatures, row),
     ]);
     const accounts = currentAccounts(stored.request, first);
@@ -574,7 +576,7 @@ export async function signAsSigner(input: SignerSignInput, adapters: Adapters): 
   if (name.length < 2) throw new SignerError("Enter your full name.");
   // Typed means keeping the name as typed: there's no second text to differ from it.
   const signature = input.signature.type === "typed" ? toPacketSignature({ type: "typed", name }) : toPacketSignature(input.signature);
-  // Neither the payee nor, on an invoice, the requester: "ignoring case, spacing and punctuation".
+  // Neither the requester nor, on an invoice, the vendor: "ignoring case, spacing and punctuation".
   if (sameName(name, request.payeeName) || (isInvoice(request) && sameName(name, request.vendorName))) throw new SignerError("You can't authorize a payment to yourself.");
 
   let accounts: { budgetAccount: string; paymentAccount: string };
