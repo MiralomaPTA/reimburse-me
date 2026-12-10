@@ -6,11 +6,11 @@ What each document in this folder covers and how far the build has got. Updated 
 
 | Spec | Version | Status |
 | --- | --- | --- |
-| [Teacher Reimbursement Portal — Product Spec](<Teacher Reimbursement Portal — Product Spec.md>) | Draft v0.8, Nov 19 | **Phase 1 built.** The overview of the whole portal, and the source of truth for anything the other specs don't decide |
-| [Event Chair Signature — Spec](<Event Chair Signature — Spec.md>) | Draft v0.5, Dec 9 | **Steps 1 and 2 built** (step 1 merged Nov 12, PR #1; step 2 merged Nov 19, PR #3). Step 3, reminders and a time-out, won't be built. Step 4, calling the chair the Budget Steward in everything people read, is being built. No open questions |
+| [Teacher Reimbursement Portal — Product Spec](<Teacher Reimbursement Portal — Product Spec.md>) | Draft v0.9, Dec 9 | **Phase 1 built.** The overview of the whole portal, and the source of truth for anything the other specs don't decide |
+| [Event Chair Signature — Spec](<Event Chair Signature — Spec.md>) | Draft v0.5, Dec 9 | **Done.** Steps 1, 2 and 4 built (step 1 merged Nov 12, PR #1; step 2 merged Nov 19, PR #3; step 4, calling the chair the Budget Steward in everything people read, merged Dec 9, PR #10). Step 3, reminders and a time-out, won't be built. No open questions |
 | [Mailed Check — Spec](<Mailed Check — Spec.md>) | Draft v0.10, Dec 9 | **Steps 1 and 2 of 3 built** (step 1 merged Nov 19, PR #2; step 2 merged Nov 19 with the chair's, PR #3). Ready for its pilot, which starts with one board member |
 | [Phase 2 — AP Workflow Spec](<Phase 2 — AP Workflow Spec.md>) | Draft v0.6, Nov 22 | **2a and 2b built** (merged Nov 21, PR #5, and Nov 22, PR #7). 2c, the weekly digest, not started |
-| [Invoice Payment — Spec](<Invoice Payment — Spec.md>) | Draft v0.3, Dec 9 | **Being built.** **Pay an invoice**: a request whose payee is a vendor. The requester signs the PTA's form filled in for the vendor, with the invoice as its receipt. Then it takes the mailed check's path: the chair for an event, two check signers on the FO10, straight to AP |
+| [Invoice Payment — Spec](<Invoice Payment — Spec.md>) | Draft v0.3, Dec 9 | **Step 1 built** (merged Dec 9, PR #11). Ready for its pilot, which starts with one board member. **Pay an invoice**: a request whose payee is a vendor. The requester signs the PTA's form filled in for the vendor, with the invoice as its receipt. Then it takes the mailed check's path: the chair for an event, two check signers on the FO10, straight to AP |
 | [Code Review — Oct 2026](<Code Review — Oct 2026.md>) | Oct 16 | **Closed.** Every finding was fixed on Oct 16 except item 23, a note about commit history. Kept for the record |
 
 ## Roadmap
@@ -24,12 +24,12 @@ In build order. The specs ask for the chair and mailed check steps before Phase 
 | ✅ | Mailed check step 1 — *Mail and sign*: *Mail it to me*, the FO10, two check signers, the authorized packet | Mailed Check | Built Nov 19 |
 | ✅ | *Send back* and *Fix and re-sign*, with versions | Event Chair step 2, Mailed Check step 2, Phase 2b | Built Nov 19 (PR #3). One shared flow for the chair's, a check signer's and AP's returns. AP's **Return with a note** came with Phase 2b |
 | ⬜ | A daily cron job: reminders to the check signers at 3 and 7 days | Mailed Check step 3 | Not built. The same job can later send the Phase 2 weekly digest and clean up `pending/` |
-| ⬜ | *Budget Steward*: emails, pages, buttons and guides call the event chair the Budget Steward | Event Chair step 4 | Being built |
+| ✅ | *Budget Steward*: emails, pages, buttons and guides call the event chair the Budget Steward | Event Chair step 4 | Built Dec 9 (PR #10) |
 | ➖ | Chair reminders at 3 and 7 days, and the 14-day time-out | Event Chair step 3 | Won't be built (Nov 19). The requester's Resend and the Events tab chase a slow chair instead |
 | ✅ | Phase 2a — *See*: the AP dashboard (read-only), budget categories, CSV export | Phase 2 | Built Nov 21 (PR #5) |
 | ✅ | Phase 2b — *Act*: approve, return with a note, record the check (or bill pay), mark it sent, emails to the requester | Phase 2 | Built Nov 22 (PR #7) |
 | ⬜ | Phase 2c — *Nudge*: the weekly digest to AP | Phase 2 | Not built |
-| ⬜ | Invoices step 1 — *Pay an invoice*: **Who is the PTA paying?** on the request form, the PTA's form for a vendor, then the mailed check's path | Invoice Payment | Being built. Can be built before or after 2c. Its reminders come with Mailed Check step 3 |
+| ✅ | Invoices step 1 — *Pay an invoice*: **Who is the PTA paying?** on the request form, the PTA's form for a vendor, then the mailed check's path | Invoice Payment | Built Dec 9 (PR #11). Its reminders come with Mailed Check step 3 |
 | ⬜ | Phase 3 — a bills file QuickBooks can import | Phase 2 (*CSV export*) | Not built. Sketched; needs the QuickBooks question below answered first |
 | ⬜ | Phase 3 — receipt OCR to fill in line items | Product | An idea only. No spec yet |
 

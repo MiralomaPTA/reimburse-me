@@ -1,6 +1,6 @@
 # Invoice Payment — Spec
 
-Dec 9, 2026 · Draft v0.3 · Companion to the *Teacher Reimbursement Portal — Product Spec* (v0.8), the *Mailed Check — Spec* (v0.9), the *Event Chair Signature — Spec* (v0.4) and the *Phase 2 — AP Workflow Spec* (v0.6), which stay the source of truth for what they decide.
+Dec 9, 2026 · Draft v0.3 · Companion to the *Teacher Reimbursement Portal — Product Spec* (v0.8), the *Mailed Check — Spec* (v0.9), the *Event Chair Signature — Spec* (v0.4) and the *Phase 2 — AP Workflow Spec* (v0.6), which stay the source of truth for what they decide. Step 1 of the rollout (*Pay an invoice*) is built.
 
 ## Overview
 
@@ -312,7 +312,7 @@ Invoices use `CHECK_SIGNERS` and `BILL_PAY_ACCOUNTS` as they are.
 - **The packet.** The packet builder gains the vendor as payee: the lines in *The PTA's form for a vendor*, the margin note, and the requester's name at the end of the Signature line. Receipts, the audit page, the chair's co-signing and versions don't change.
 - **The FO10.** `fo10Details` fills in the vendor's details, the invoice's reason and the requester's name for an invoice. `fillFo10`, `addSecondSignature` and the authorized packet are reused unchanged.
 - **The form.** `NewRequestForm` gains the first question and the vendor's fields. The request schema gains `kind` and the invoice's fields, with the rules above, and hides the check delivery and donation for an invoice.
-- **Prefill.** `lastProfile` skips invoice rows for *Me*. For the vendor, it takes only the requester's name and position, from `requester_name` on an invoice row or `payee_name` on a reimbursement.
+- **Prefill.** `profileFrom` takes the requester's name and position from their last request of either kind: `requester_name` on an invoice row, `payee_name` on a reimbursement. Their phone, check delivery and address come from reimbursements only, so a vendor's never turns up as theirs.
 - **Stipends and event budgets.** No change. An invoice's row has the `funding`, `event` and `reimbursement_claimed` cells they already count.
 - **The chair.** No change beyond the summary line. The chair's page and email already show the packet, which now names the vendor.
 - **Dashboard.** An invoice shows *Invoice* where a mailed check shows *Mail*, with the vendor beside the requester, and the due date. The search covers the vendor's name and the invoice number. **Mark sent** reads **Mark paid** on an invoice. Everything else works as for a mailed check: **Record bill pay**, the warning when the row differs from the JSON, and leaving requests that await the chair or the signers out of the default view.
@@ -321,7 +321,7 @@ Invoices use `CHECK_SIGNERS` and `BILL_PAY_ACCOUNTS` as they are.
 - **Phase 3 QuickBooks bills.** For an invoice, *Supplier* is the vendor (`payee_name`). *Bill no.* is the vendor's invoice number when there is one, with the request ID in the memo.
 - **Weekly digest (2c).** Invoices appear with the rest. An invoice past its due date that isn't Paid is listed first.
 - **The guides.** The teacher and volunteer guides gain a section on paying an invoice, shown once `INVOICE_PAYMENTS` is `everyone`. The chairs' guide says a chair may be asked to sign an invoice for their event. The check signers' guide gains invoices and what their flags mean. The AP guide gains invoices and the rule about bank details.
-- **Product spec.** When this is built, its *Overview* and *Non-goals* say the portal also pays vendors' invoices. *Users and roles* and the form's fields gain the vendor choice, and the Users tab gains `invoice_payments`.
+- **Product spec.** Its v0.9 says the portal also pays vendors' invoices, in its *Overview* and *Non-goals*. *Users and roles*, the form's fields and its *Decisions* have the vendor choice and the Users tab's `invoice_payments`.
 
 ## Security and privacy
 
@@ -341,7 +341,7 @@ The mailed check spec's *Security and privacy* applies as written: the signer li
 
 ## Rollout
 
-1. **Pay an invoice.**
+1. **Pay an invoice.** *Built Dec 9, 2026* (PR #11).
    - The `invoice_payments` column and the `INVOICE_PAYMENTS` setting.
    - **Who is the PTA paying?** on the request form, the vendor's fields, and the **Pay an invoice** button.
    - The PTA's form filled in for a vendor, and the FO10's lines for an invoice.
@@ -385,6 +385,9 @@ Each has a default. The build follows it unless it is changed here.
 ## Changes since v0.2
 
 - Quoted text calls the event chair the Budget Steward, the PTA's name for the role, as the *Event Chair Signature — Spec* now decides for everything people read.
+- Step 1 is built (Dec 9, PR #11). The build settled what this spec left open:
+  - The check signers' guide always describes invoices, as it does mailed checks. The AP guide describes them whenever `CHECK_SIGNERS` and `BILL_PAY_ACCOUNTS` are set, since AP pays the pilot's too, and the Budget Stewards' guide does unless `INVOICE_PAYMENTS` is `off`.
+  - The form's draft keeps the answers for both payees, so switching between *Me* and a vendor loses nothing.
 
 ## Changes since v0.1
 

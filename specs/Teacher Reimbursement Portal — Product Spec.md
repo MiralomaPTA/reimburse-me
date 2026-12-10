@@ -1,6 +1,6 @@
 # Teacher Reimbursement Portal — Product Spec
 
-Nov 19, 2026 · @Russ · Draft v0.8
+Dec 9, 2026 · @Russ · Draft v0.9
 
 ## Overview
 
@@ -8,7 +8,7 @@ A web form on miralomasf.com where a teacher uploads receipts, fills in a few de
 
 **Problem today:** teachers fill out a paper or emailed form, photocopy or photograph receipts, sign by hand, and get it to the treasurer. Packets arrive incomplete (missing receipts, budget line, or signature), the treasurer chases details, and there is no single place to see what is pending or paid.
 
-**What the portal does:** collects the request in a structured form, assembles a standard PDF with the receipts attached, captures the teacher's signature electronically, gets the event chair's signature when the money was spent on a PTA event, notifies the treasurer, and tracks the request through approval and payment. Each request also says which stipend it comes from, and teachers and staff can see how much of each stipend is left.
+**What the portal does:** collects the request in a structured form, assembles a standard PDF with the receipts attached, captures the teacher's signature electronically, gets the event chair's signature when the money was spent on a PTA event, notifies the treasurer, and tracks the request through approval and payment. Each request also says which stipend it comes from, and teachers and staff can see how much of each stipend is left. For accounts it's switched on for, a request can also pay a vendor's invoice, with the vendor as the payee and the invoice as the receipt (see *Invoice Payment — Spec*).
 
 ## Goals and non-goals
 
@@ -23,7 +23,7 @@ A web form on miralomasf.com where a teacher uploads receipts, fills in a few de
 
 **Non-goals (for now)**
 
-- Issuing payment. Teachers stay on paper checks; the portal only records the check number and date.
+- Issuing payment. Teachers stay on paper checks, and AP pays vendors' invoices from the bank by bill pay or ACH; the portal only records the check number and date, or the bank's confirmation.
 - Replacing the PTA's bookkeeping software. The portal shows where each stipend stands so requesters can plan, but it never blocks a request for going over; the treasurer's books stay the record.
 - Purchase pre-approval or purchase orders.
 - Checking who a requester is beyond the one-time approval of their email address. The PTA still only reimburses staff and approved volunteers, and AP confirms that at review.
@@ -38,7 +38,7 @@ A web form on miralomasf.com where a teacher uploads receipts, fills in a few de
 | Event chair | The chair of a PTA event, listed in the Events tab; no Users row or sign-in | Opens a request for their event from an emailed link, sees what's left of the event's budget, and signs the form's VP/Chairman line |
 | Admin | PTA tech volunteer | Maintain the Users, Stipends and Events tabs of the request-log Sheet: pre-approve addresses, set roles, grades and stipends, list events and their chairs, fix mistakes |
 
-The requester signs every request. A request for a PTA event is also signed by that event's chair, on the form's *Signature of VP/Chairman for Program/Event* line, before it goes on to AP; see *Event Chair Signature — Spec* (same folder). For any other request, and when the requester chairs the event, that line stays blank. The *For PTA treasurer use* block always stays blank for AP to handle outside the portal.
+The requester signs every request. A request for a PTA event is also signed by that event's chair, on the form's *Signature of VP/Chairman for Program/Event* line, before it goes on to AP; see *Event Chair Signature — Spec* (same folder). For any other request, and when the requester chairs the event, that line stays blank. An account invoices are switched on for can also ask the PTA to pay a vendor's invoice: the vendor is the payee, and the requester signs as the one who asked (see *Invoice Payment — Spec*). The *For PTA treasurer use* block always stays blank for AP to handle outside the portal.
 
 Sign-in uses one-time links emailed to the requester: no passwords and no Google account. Links expire after 15 minutes and work once. Who may sign in is the *Users* tab of the request-log Sheet:
 
@@ -64,6 +64,7 @@ Fields map one-to-one to the PTA's *Payment Authorization / Request for Reimburs
 
 | Form field | Template field | Portal input | Notes |
 | --- | --- | --- | --- |
+| Who is the PTA paying? | — | Choice: *Me, for something I bought* or *A vendor, for an invoice*, asked only of accounts invoices are switched on for | Not on the form. For a vendor, the vendor is the payee, with "Vendor" as the position, and the form asks for the vendor's details and the invoice in place of the line items. The phone, check delivery and donation aren't asked. See *Invoice Payment — Spec* |
 | Name of Payee | payee_name | Text | |
 | PTA Position | pta_position | Teachers: grade and room, written as "Teacher - 2nd - Room 106". Everyone else: free text, optional; blank becomes "Volunteer" | The grade starts from the Users row |
 | Check delivery | — | Choice: pickup from the PTA, staff mailbox, or mailed, for accounts mailing is switched on for | Not on the form; printed in the form's margin and in the email to AP. A mailed check's address goes on the FO10 (see the *Mailed Check — Spec*), never on this form |
@@ -83,7 +84,7 @@ Fields map one-to-one to the PTA's *Payment Authorization / Request for Reimburs
 | Signature, Date | requester_signature, requester_signature_date | Built-in signature step | Date filled automatically |
 | Budget category | treasurer_category | Not collected | AP assigns the budget line at review and records it in the Sheet; the form's Category box is in the treasurer block and stays blank |
 
-Name, PTA position, phone, check delivery and address start filled in from the requester's most recent request, so a repeat request only needs the purpose and the receipts. There is no separate profile store; the request log is the source.
+Name, PTA position, phone, check delivery and address start filled in from the requester's most recent request, so a repeat request only needs the purpose and the receipts. An invoice passes on only the requester's name and position; the rest comes from their last reimbursement. There is no separate profile store; the request log is the source.
 
 ### 2. Receipt upload
 
@@ -121,7 +122,7 @@ Name, PTA position, phone, check delivery and address start filled in from the r
 
 - AP dashboard: list of requests with status, amount, category, age; filter by status.
 - AP assigns the budget category at review. It lives in the Sheet and the CSV export, not on the teacher's form.
-- Statuses: Draft → (Awaiting chair, for a request for a PTA event) → (Awaiting signers, for a mailed check) → Submitted → Approved / Returned → Check written → Paid. *Check written* covers the gap while a check waits for the PTA's required second signature; the teacher is emailed only at Paid, when it has gone out.
+- Statuses: Draft → (Awaiting chair, for a request for a PTA event) → (Awaiting signers, for a mailed check or an invoice) → Submitted → Approved / Returned → Check written → Paid. *Check written* covers the gap while a check waits for the PTA's required second signature; the teacher is emailed only at Paid, when it has gone out.
 - Returned requests go back to the teacher with a note; they edit and re-sign. The event chair and the check signers can send a request back too. **Fix and re-sign** opens the form filled in as the request was signed, receipts included, and signing again makes a new version (`FY27-042-v2.pdf`) under the same ID, which goes the way a new request does. Built with the event chair step; see *Event Chair Signature — Spec*, *Fixing a returned request*.
 - AP records the check number and date when the check is written, and marks it Paid once both signatures are on it and it has gone out.
 - The request-log Sheet may be edited directly. The app finds rows by request ID and columns by header name, so sorting, filtering and adding columns are safe; renaming a header breaks it. Status changes should still be made in the dashboard, because that is what sends the teacher's email and writes the audit trail; a status typed into the Sheet sends nothing.
@@ -131,7 +132,7 @@ Name, PTA position, phone, check delivery and address start filled in from the r
 
 - Every completed request: signed PDF emailed to ap@miralomasf.com, with a copy to the requester. Both say which stipend the request comes from and where that stipend stands after it, e.g. "Paid from: Grade 2 stipend (shared by grade 2 teachers): $1,200.00, $529.15 claimed including this request, $670.85 left".
 - A request for a PTA event goes first to the event's chairs, each with their own signing link; the requester's copy says it's with the chair. Once a chair signs, the co-signed packet goes on as above and the chair gets a copy. A chair can send it back with a note instead, which the requester gets by email. See *Event Chair Signature — Spec*.
-- A mailed check goes to the PTA's check signers, each with their own link, and reaches AP once two have signed its FO10. Either can send it back with a note, which the requester and AP get by email. See *Mailed Check — Spec*.
+- A mailed check or an invoice goes to the PTA's check signers, each with their own link, and reaches AP once two have signed its FO10. Either can send it back with a note, which the requester and AP get by email. See *Mailed Check — Spec*.
 - Requester emailed when a request is returned (with the note) and when it is paid (check number and date).
 - Weekly digest to ap@miralomasf.com of anything not marked paid after 7 days.
 
@@ -195,7 +196,7 @@ The app holds no data of its own: receipts and signed PDFs go to a Workspace Dri
 
 ## Data, privacy and retention
 
-- **What we store:** name, PTA position, mailing address (only if the check is mailed), phone, email, purchase details, receipt images, signed PDFs, audit log, each requester's role, grade and stipend amount, which stipend each request comes from, and for event requests the event, the chair addresses asked, and who signed as chair and when. No bank or card numbers; payment stays by check.
+- **What we store:** name, PTA position, mailing address (only if the check is mailed), a vendor's name, address, phone and email (only for an invoice), phone, email, purchase details, receipt images, signed PDFs, audit log, each requester's role, grade and stipend amount, which stipend each request comes from, and for event requests the event, the chair addresses asked, and who signed as chair and when. No bank or card numbers are asked for, though a vendor's invoice may show its own.
 - **Where:** a Google Workspace Drive folder and Sheet owned by fs@miralomasf.com, shared only with the AP team and the admin. The app keeps nothing after it writes there.
 - **Receipts can contain personal data** (partial card numbers, home addresses on online orders). Show a tip to crop or cover these before upload.
 - **Access:** requesters see only their own requests in the app; files are never public links. A shared stipend shows only the total claimed by everyone sharing it, never who claimed what.
@@ -207,8 +208,9 @@ The app holds no data of its own: receipts and signed PDFs go to a Workspace Dri
 2. **Phase 1 — MVP.** Sign in, form matching the PTA form, receipt upload with camera, PDF packet, built-in signature, email to ap@miralomasf.com, row in the Sheet, and the stipend choice with what's left in each stipend. Pilot with 3–5 teachers on the live app.
 3. **Phase 1b — Event chair signature.** The Events tab, the event question on the form, and the chair's signature on the VP/Chairman line, with the event's budget shown to the chair. Detailed in *Event Chair Signature — Spec* (same folder). Its first two steps are built: the chair signs or sends the request back, and a returned request is fixed and re-signed as a new version. Its third, reminders and a time-out, won't be built; the requester's Resend and the Events tab chase a slow chair instead.
 4. **Phase 1c — Mailed checks.** *Mail it to me*, paid by the bank's bill pay once two check signers sign an FO10. Detailed in *Mailed Check — Spec* (same folder). Its first two steps are built, and its pilot starts with one board member. Reminders are not.
-5. **Phase 2 — AP workflow.** Return with a note, mark paid with check number, paid/returned emails to teachers, weekly digest. Detailed in *Phase 2 — AP Workflow Spec* (same folder). Fixing and re-signing a returned request is already built, with Phase 1b.
-6. **Phase 3 — Nice to have.** A bills file QuickBooks can import, sketched in *Phase 2 — AP Workflow Spec* under *CSV export*. Receipt OCR to prefill line items.
+5. **Phase 2 — AP workflow.** Return with a note, mark paid with check number, paid/returned emails to teachers, weekly digest. Detailed in *Phase 2 — AP Workflow Spec* (same folder). Fixing and re-signing a returned request is already built, with Phase 1b. 2a and 2b are built; 2c, the weekly digest, is not.
+6. **Invoice payment.** A request whose payee is a vendor: **Who is the PTA paying?** on the form, then the mailed check's path. Detailed in *Invoice Payment — Spec* (same folder). Its first step is built, and its pilot starts with one board member. Its reminders come with the mailed check's.
+7. **Phase 3 — Nice to have.** A bills file QuickBooks can import, sketched in *Phase 2 — AP Workflow Spec* under *CSV export*. Receipt OCR to prefill line items.
 
 Success measures: share of requests submitted online, requests returned for missing info, and days from submission to payment.
 
@@ -221,7 +223,8 @@ Success measures: share of requests submitted online, requests returned for miss
 | Events | An Events tab lists each PTA event, its chairs (comma-separated for co-chairs, any one signs), aliases and an optional budget. Chairs need no Users row |
 | Signing method | Built-in electronic signature; no DocuSign or other paid service |
 | Routing | Every completed request goes to ap@miralomasf.com (includes the treasurer) |
-| Payment | Paper check. Mailed checks go through the bank's bill pay, with an FO10 signed by two check signers |
+| Payment | Paper check. Mailed checks go through the bank's bill pay, with an FO10 signed by two check signers. So do vendors' invoices, paid by bill pay or ACH |
+| Invoices | A request can pay a vendor's invoice, with the vendor as payee. Offered account by account through the Users tab's `invoice_payments` column, and to everyone once `INVOICE_PAYMENTS` is `everyone` |
 | Budget category | Assigned by AP at review, not collected from the teacher |
 | Teachers | Marked by `role` = teacher in the Users tab, set on the approval page or in the Sheet |
 | Stipends | Classroom (one standard amount per teacher), grade-level (one shared fund per grade), field trip (one fund for the whole school, not per grade), and staff stipends (per person). Each request names one, or "Not from a stipend" |
@@ -234,7 +237,7 @@ Success measures: share of requests submitted online, requests returned for miss
 | Line items | One line item per receipt |
 | Partial receipts | Allowed; the claimed amount may be less than the receipt total |
 | Phone number | Required |
-| Remembered details | Name, position, phone, check delivery and address prefill from the requester's last request; no separate profile store |
+| Remembered details | Name, position, phone, check delivery and address prefill from the requester's last request (after an invoice, only the name and position); no separate profile store |
 | Receipt age | No cutoff |
 | Storage / backup | Google Workspace folder |
 | Budget | Zero added cost |
@@ -268,6 +271,11 @@ Each has a proposed default. The build follows the default unless it is changed 
 | Weekly digest | Monday morning; lists anything not Paid seven days after submission |
 | Request ID | Sequential per PTA fiscal year, e.g. FY27-042 |
 | Signatures | Drawn or typed fresh each time; never stored for reuse |
+
+## Changes since v0.8
+
+- Invoices: a request can pay a vendor's invoice. The form opens with **Who is the PTA paying?** for accounts invoices are switched on for (the Users tab gains `invoice_payments`), names the vendor as payee, and takes the invoice as the receipt. The request then takes the mailed check's path to AP. Detailed in the new *Invoice Payment — Spec*; its first step is built (Dec 9, PR #11).
+- Rollout: Phase 2's 2a and 2b are marked built (Nov 21 and 22).
 
 ## Changes since v0.7
 

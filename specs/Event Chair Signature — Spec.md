@@ -1,6 +1,6 @@
 # Event Chair Signature — Spec
 
-Dec 9, 2026 · Draft v0.5 · Companion to the *Teacher Reimbursement Portal — Product Spec* (v0.5) and the *Phase 2 — AP Workflow Spec*, which stay the source of truth for what they decide. Steps 1 and 2 of the rollout (*Sign*, *Send back*) are built. Step 3 (*Nudge*: reminders and a time-out) won't be built. Step 4 (*Budget Steward*: what people read calls the chair) is being built.
+Dec 9, 2026 · Draft v0.5 · Companion to the *Teacher Reimbursement Portal — Product Spec* (v0.5) and the *Phase 2 — AP Workflow Spec*, which stay the source of truth for what they decide. Steps 1, 2 and 4 of the rollout (*Sign*, *Send back*, *Budget Steward*) are built. Step 3 (*Nudge*: reminders and a time-out) won't be built.
 
 ## Overview
 
@@ -282,7 +282,7 @@ Step 2 adds three of Phase 2's columns early, appended the same way:
    - The chair email now asks a chair who finds a problem to send it back.
    - Updated help guides: sending back in the chairs' and check signers' guides, and a question on fixing a sent-back request in the teacher and volunteer guides.
 3. **Nudge.** *Won't be built (decided Nov 19, 2026).* It was to be a daily Vercel cron job sending the chairs reminders at 3 and 7 days, and sending a request on without the chair's signature at 14 days. The requester's **Resend to the Budget Steward** and the Events tab chase a slow chair instead (see *Decisions*). The Mailed Check spec's reminders, which were to share the job, get one of their own.
-4. **Budget Steward.** *Being built.* Emails, pages, buttons, the guides and the app's own PDF pages call the chair the event's Budget Steward (see *What people call the chair*). Guide screenshots that show the old wording are taken again.
+4. **Budget Steward.** *Built Dec 9, 2026* (PR #10). Emails, pages, buttons, the guides and the app's own PDF pages call the chair the event's Budget Steward (see *What people call the chair*). The guide screenshots that showed the old wording were taken again.
 
 **Pilot.** Pilot step 1 with the Fun Run: add it to the Events tab, with its budget, and send a couple of real requests through.
 
@@ -297,6 +297,7 @@ None. The defaults proposed in v0.1 were accepted and are listed under *Decision
 ## Changes since v0.4
 
 - Everything people read calls the chair the event's **Budget Steward**, the PTA's name for the role (decided Dec 9). CAPTA's form keeps its *VP/Chairman* label, and the Sheet, URLs and code keep "chair". The quoted emails and pages above use the new name. Built as step 4.
+- Step 4 is built (Dec 9, PR #10).
 
 ## Changes since v0.3
 
