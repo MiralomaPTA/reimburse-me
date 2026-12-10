@@ -198,7 +198,7 @@ export default async function ApRequestPage(props: PageProps<"/ap/[id]">) {
           <>
             <Row label="Vendor" value={row.payee_name} />
             <Row label="Vendor's address" value={formatAddress({ address: row.address, cityStateZip: row.city_zip })} />
-            <Row label="Vendor phone" value={row.phone} />
+            {row.phone ? <Row label="Vendor phone" value={row.phone} /> : null}
             {row.vendor_email ? <Row label="Vendor email" value={row.vendor_email} /> : null}
             <Row label="Invoice number" value={row.invoice_number || "None given"} />
             {row.due_date ? <Row label="Due" value={dueLabel(row.due_date)} /> : null}

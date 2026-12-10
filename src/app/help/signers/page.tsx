@@ -58,9 +58,10 @@ export default function SignerGuidePage() {
       <Section title="A vendor's invoice">
         <p>
           Some requests ask the PTA to pay a vendor directly, like a bus company for a field trip. The subject reads like &quot;Please authorize: invoice
-          from Bay Bus Co., $850.00 (FY27-043)&quot;. The page shows the vendor to pay, its address and phone, the invoice number, the due date (marked
-          overdue once it has passed), and who asked, with their note if they left one. The invoice is in the packet where the receipts would be. Make sure
-          it&apos;s for the PTA and the amount matches it; a deposit can be less than the total.
+          from Bay Bus Co., $850.00 (FY27-043)&quot;. The page shows the vendor to pay, its address, its phone if
+          the requester gave it, the invoice number, the due date (marked overdue once it has passed), and who asked, with their note if they left one. The
+          invoice is in the packet where the receipts would be. Make sure it&apos;s for the PTA and the amount matches it; a deposit can be less than the
+          total.
         </p>
         <p>
           For an invoice, <strong>Worth a second look</strong> appears when the PTA hasn&apos;t paid this vendor through the portal before, when the

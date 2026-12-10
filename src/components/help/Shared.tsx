@@ -46,10 +46,10 @@ export function InvoiceSection() {
         choose <strong>Me</strong> instead and you&apos;ll be paid back as usual.
       </p>
       <p>
-        Give the vendor&apos;s name, address and phone as the invoice has them, its number and due date if it has them, and the amount to pay: usually the
-        invoice&apos;s total, or less for a deposit. Add a photo or PDF of the invoice, and the quote or contract if there is one. Don&apos;t upload a W-9: it
-        can hold a Social Security number, so the PTA collects W-9s separately. A note for the PTA, like &quot;Vendor asked to be paid by ACH&quot;, goes to
-        the check signers and the accounts payable team, not on the form.
+        Give the vendor&apos;s name and address as the invoice has them, the vendor&apos;s phone and the invoice&apos;s number and due date if it shows them,
+        and the amount to pay: usually the invoice&apos;s total, or less for a deposit. Add a photo or PDF of the invoice, and the quote or contract if there is
+        one. Don&apos;t upload a W-9: it can hold a Social Security number, so the PTA collects W-9s separately. A note for the PTA, like &quot;Vendor asked to
+        be paid by ACH&quot;, goes to the check signers and the accounts payable team, not on the form.
       </p>
       <p>
         After you sign, it goes to the event&apos;s Budget Steward if it&apos;s for an event, then to two of the PTA&apos;s check signers to approve the
