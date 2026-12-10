@@ -1,6 +1,6 @@
 # Invoice Payment — Spec
 
-Dec 9, 2026 · Draft v0.2 · Companion to the *Teacher Reimbursement Portal — Product Spec* (v0.8), the *Mailed Check — Spec* (v0.9), the *Event Chair Signature — Spec* (v0.4) and the *Phase 2 — AP Workflow Spec* (v0.6), which stay the source of truth for what they decide.
+Dec 9, 2026 · Draft v0.3 · Companion to the *Teacher Reimbursement Portal — Product Spec* (v0.8), the *Mailed Check — Spec* (v0.9), the *Event Chair Signature — Spec* (v0.4) and the *Phase 2 — AP Workflow Spec* (v0.6), which stay the source of truth for what they decide.
 
 ## Overview
 
@@ -82,7 +82,7 @@ The rules are the ones listed in the *Mailed Check — Spec*, under *What CAPTA 
 | Role | How they get it | What they do |
 | --- | --- | --- |
 | Requester | The Users tab, as today | Answers **A vendor** when invoices are switched on for their account, enters the vendor's details, attaches the invoice and signs. Sees who the request is waiting for, and can resend the chair and signer emails |
-| Event chair | The Events tab, as in the chair spec | Signs the VP/Chairman line first when the invoice is for their event, as for any request |
+| Event chair | The Events tab, as in the chair spec. Called the event's Budget Steward in everything people read | Signs the VP/Chairman line first when the invoice is for their event, as for any request |
 | Check signer | Listed in `CHECK_SIGNERS`, as for mailed checks | Opens the request from their own emailed link, then signs an *Authorized By* line or sends it back with a note. The first to sign confirms the Budget Account and picks the Payment Account |
 | AP | As today | Gets the packet once two signers have signed, confirms the vendor's bank details when that's needed, pays at the bank, and records the payment |
 | Admin | Sets `INVOICE_PAYMENTS` and the `invoice_payments` column in the Users tab | During the pilot, switches invoices on one account at a time |
@@ -129,7 +129,7 @@ Too-long text in the vendor's name and address is refused rather than shrunk, fo
 **Before signing.** The preview shows the PTA's form filled in for the vendor, with the invoice behind it. It says what happens next:
 
 - "After you sign, two of the PTA's check signers approve the payment. Then the PTA pays Bay Bus Co. $850.00."
-- For an event: "After you sign, this goes to the Fun Run chair to sign, then to two of the PTA's check signers. Then the PTA pays Bay Bus Co. $850.00."
+- For an event: "After you sign, this goes to the Fun Run Budget Steward to sign, then to two of the PTA's check signers. Then the PTA pays Bay Bus Co. $850.00."
 
 The requester signs it the same way as any request.
 
@@ -381,6 +381,10 @@ Each has a default. The build follows it unless it is changed here.
 | 7 | Offering invoices to everyone | `INVOICE_PAYMENTS=everyone`, as for mailing |
 | 8 | The guides during the pilot | They leave invoices out, as for mailing |
 | 9 | A signature on the FO10's *Requested By* line | No. The requester signs the PTA's form, and *Requested By* carries their name in print, as on a mailed check's FO10. With a signature there, the app could no longer fill the FO10 in fresh, and every later signature would have to be stamped on a copy of the requester's page instead |
+
+## Changes since v0.2
+
+- Quoted text calls the event chair the Budget Steward, the PTA's name for the role, as the *Event Chair Signature — Spec* now decides for everything people read.
 
 ## Changes since v0.1
 

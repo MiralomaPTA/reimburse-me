@@ -1,6 +1,6 @@
 # Event Chair Signature — Spec
 
-Nov 19, 2026 · Draft v0.4 · Companion to the *Teacher Reimbursement Portal — Product Spec* (v0.5) and the *Phase 2 — AP Workflow Spec*, which stay the source of truth for what they decide. Steps 1 and 2 of the rollout (*Sign*, *Send back*) are built. Step 3 (*Nudge*: reminders and a time-out) won't be built.
+Dec 9, 2026 · Draft v0.5 · Companion to the *Teacher Reimbursement Portal — Product Spec* (v0.5) and the *Phase 2 — AP Workflow Spec*, which stay the source of truth for what they decide. Steps 1 and 2 of the rollout (*Sign*, *Send back*) are built. Step 3 (*Nudge*: reminders and a time-out) won't be built. Step 4 (*Budget Steward*: what people read calls the chair) is being built.
 
 ## Overview
 
@@ -9,6 +9,8 @@ The PTA form has a line for the *Signature of VP/Chairman for Program/Event*. To
 This stage adds that step. An **Events** tab in the request-log Sheet lists each event, its chair and, optionally, its budget for the year. The form asks which event a request is for, and guesses the answer from the description. When the requester signs a request for an event, the app emails the event's chair a link. The chair opens the packet, sees what's left of the event's budget before and after it, and signs on the VP/Chairman line or sends it back with a note. Only after that does the packet go on to AP, with both signatures.
 
 Requests that aren't for an event work exactly as they do today. The event question starts on *Not for an event*, there's no wait, and the line stays blank.
+
+**What people call the chair.** The PTA calls the person who signs this line the event's **Budget Steward**. Everything people read says so: emails, pages, buttons, the guides, and the pages the app adds to a packet. The form is CAPTA's and keeps its printed label, so text that names the line still calls it the VP/Chairman line. This spec says "chair" for the role, as the Events tab, the Sheet and the code do.
 
 ## Decisions
 
@@ -28,6 +30,7 @@ Requests that aren't for an event work exactly as they do today. The event quest
 | Event and budget category | Not linked for now. Later, a `category` column in the Events tab could pre-fill AP's budget category in Phase 2 |
 | Who keeps the Events tab current | The admin, each fiscal year when the chairs change |
 | Chair addresses outside miralomasf.com | Allowed, because chairs are often parents using personal addresses |
+| What people call the chair | The Budget Steward, in emails, pages, buttons, the guides and the app's own PDF pages. The status shows as *Awaiting Budget Steward*. CAPTA's form keeps its *VP/Chairman* label, and the Events tab's columns, the status stored in the Sheet (*Awaiting chair*), URLs and code keep "chair" *(decided Dec 9)* |
 
 ## Goals and non-goals
 
@@ -87,9 +90,9 @@ The form gets a new question after *Expenditure was for*: **Which PTA event was 
 
 **Before signing.** The preview step says what happens after signing:
 
-- For an event: "After you sign, this goes to the Fun Run chair (lillie@example.com) to sign, then to the PTA."
-- When the requester is a chair of that event: "You're a Fun Run chair, so this goes straight to the PTA."
-- For an event with no chair listed: "No chair is listed for Fun Run, so this goes straight to the PTA."
+- For an event: "After you sign, this goes to the Fun Run Budget Steward (lillie@example.com) to sign, then to the PTA."
+- When the requester is a chair of that event: "You're a Fun Run Budget Steward, so this goes straight to the PTA."
+- For an event with no chair listed: "No Budget Steward is listed for Fun Run, so this goes straight to the PTA."
 - Not for an event: the same text as today.
 
 The same line shows under the event question while the form is being filled in. The event is saved in the draft along with the rest of the form. If the draft names an event that has since come off the list, the form asks the requester to choose again, and the server refuses an event that isn't on the active list.
@@ -184,8 +187,8 @@ The requester-signed packet already prints the event's name in small type at the
 | Event | To | Content |
 | --- | --- | --- |
 | Requester signs, chair step applies | Each chair | The email described above, with the packet attached and the event budget line |
-| | Requester | "Sent to the Fun Run chair to sign", with their signed packet attached. When `SEND_PACKETS_TO` is `requester`, it tells them not to forward this copy, because the co-signed packet will follow |
-| Chair signs | AP or the requester, depending on `SEND_PACKETS_TO` | The usual packet email with the co-signed packet attached, the line "Signed by the Fun Run chair (lillie@example.com) on Nov 14", and the chair's note |
+| | Requester | "Sent to the Fun Run Budget Steward to sign", with their signed packet attached. When `SEND_PACKETS_TO` is `requester`, it tells them not to forward this copy, because the co-signed packet will follow |
+| Chair signs | AP or the requester, depending on `SEND_PACKETS_TO` | The usual packet email with the co-signed packet attached, the line "Signed by the Fun Run Budget Steward (lillie@example.com) on Nov 14", and the chair's note |
 | | Requester, when packets go to AP | The usual copy, now co-signed |
 | | The chair who signed | A short confirmation with the co-signed packet, for their records |
 | Chair sends back | Requester | The note, who sent it back, and a link to fix the request. Replies go to that chair: the email holds no signing link |
@@ -193,7 +196,7 @@ The requester-signed packet already prints the event's name in small type at the
 
 ## The requester's side
 
-The request page shows *Waiting for the Fun Run chair to sign*, who the email reached and when, and a **Resend to the chair** button that works at most once a day. Until then it says when it can be used. If the email didn't reach a chair (at submission or on a resend), or the admin has added a chair since, the page says so and the button works at once, for those chairs only. The button can't send twice for one press. Resend sends to whoever the Events tab lists as chairs at that moment, so a chair the admin has just added gets it. Once the chair signs, the page shows who signed and when, and links the co-signed packet. *My requests* shows the same status in the list.
+The request page shows *Waiting for the Fun Run Budget Steward to sign*, who the email reached and when, and a **Resend to the Budget Steward** button that works at most once a day. Until then it says when it can be used. If the email didn't reach a chair (at submission or on a resend), or the admin has added a chair since, the page says so and the button works at once, for those chairs only. The button can't send twice for one press. Resend sends to whoever the Events tab lists as chairs at that moment, so a chair the admin has just added gets it. Once the chair signs, the page shows who signed and when, and links the co-signed packet. *My requests* shows the same status in the list.
 
 There is no time-out, so the request waits until a chair signs or sends it back. If a chair can't sign (they've stepped down, or are away), the admin changes the event's `chair_email` in the Events tab. The old chair's link stops working at once, and the requester's page offers to send it to the new chair right away.
 
@@ -206,7 +209,7 @@ There is no time-out, so the request waits until a chair signs or sends it back.
 - Signing again makes the next version under the same request ID: `FY27-042-v2.pdf` and `FY27-042-v2.json` in the request's folder, beside the earlier files, which are never changed or deleted. The packet prints its version in the footer and on the audit page. The folder is the year in the request ID, so a version signed after July 1 stays beside the first.
 - The row's `version` goes up, `pdf_file_id`, `pdf_sha256`, `request_file_id` and `submitted_at` move to the new version, `previous_pdf_file_ids` lists the earlier packets, and the request's own columns are rewritten from what was signed.
 - The new version takes the same path a new request does, checked the same way. Every later step starts clean: the `chair_*`, `signers_*`, `signer_*`, account, FO10 and authorized-packet columns are cleared, and links from earlier versions show "This request was signed again since this link was sent."
-- `returned_note`, `returned_by` and `returned_at` stay, recording the return the new version answers. The version's JSON keeps it too (`answers`, with who it came from), and the emails that carry the version say so: "Sent back by the Fun Run chair (lillie@example.com) on Nov 14, with this note: …". Subjects name the version ("FY27-042, version 2"), and the chair and check signer pages show it. The date is given only when `returned_at` was recorded after the version it returned was signed, since setting the status by hand in the Sheet leaves the earlier return's date in the cell.
+- `returned_note`, `returned_by` and `returned_at` stay, recording the return the new version answers. The version's JSON keeps it too (`answers`, with who it came from), and the emails that carry the version say so: "Sent back by the Fun Run Budget Steward (lillie@example.com) on Nov 14, with this note: …". Subjects name the version ("FY27-042, version 2"), and the chair and check signer pages show it. The date is given only when `returned_at` was recorded after the version it returned was signed, since setting the status by hand in the Sheet leaves the earlier return's date in the cell.
 - **What the chair is told.** The chairs see the note only when a chair sent the request back. A check signer's or AP's note may name the requester's home address or their stipends, which the chair never sees, so the chair's email and page say only that it was sent back by "one of the PTA's check signers" or "the PTA's accounts payable team". AP, the requester and the check signers get the note as written.
 - A version signed again after June 30 still counts toward the fiscal year in its ID, so its stipends are checked and reported with that year's requests.
 - Re-signing takes the row's lock and checks the row is still *Returned* at the version the form was filled from, so a double press or a second tab makes one version, not two.
@@ -278,7 +281,8 @@ Step 2 adds three of Phase 2's columns early, appended the same way:
    - The requester's *Fix and re-sign* flow, with versions (see *Fixing a returned request*). It is the one Phase 2b and the Mailed Check spec's step 2 describe, so a request a check signer sent back, or one AP returned, is fixed the same way.
    - The chair email now asks a chair who finds a problem to send it back.
    - Updated help guides: sending back in the chairs' and check signers' guides, and a question on fixing a sent-back request in the teacher and volunteer guides.
-3. **Nudge.** *Won't be built (decided Nov 19, 2026).* It was to be a daily Vercel cron job sending the chairs reminders at 3 and 7 days, and sending a request on without the chair's signature at 14 days. The requester's **Resend to the chair** and the Events tab chase a slow chair instead (see *Decisions*). The Mailed Check spec's reminders, which were to share the job, get one of their own.
+3. **Nudge.** *Won't be built (decided Nov 19, 2026).* It was to be a daily Vercel cron job sending the chairs reminders at 3 and 7 days, and sending a request on without the chair's signature at 14 days. The requester's **Resend to the Budget Steward** and the Events tab chase a slow chair instead (see *Decisions*). The Mailed Check spec's reminders, which were to share the job, get one of their own.
+4. **Budget Steward.** *Being built.* Emails, pages, buttons, the guides and the app's own PDF pages call the chair the event's Budget Steward (see *What people call the chair*). Guide screenshots that show the old wording are taken again.
 
 **Pilot.** Pilot step 1 with the Fun Run: add it to the Events tab, with its budget, and send a couple of real requests through.
 
@@ -289,6 +293,10 @@ Step 2 adds three of Phase 2's columns early, appended the same way:
 ## Open questions
 
 None. The defaults proposed in v0.1 were accepted and are listed under *Decisions*.
+
+## Changes since v0.4
+
+- Everything people read calls the chair the event's **Budget Steward**, the PTA's name for the role (decided Dec 9). CAPTA's form keeps its *VP/Chairman* label, and the Sheet, URLs and code keep "chair". The quoted emails and pages above use the new name. Built as step 4.
 
 ## Changes since v0.3
 

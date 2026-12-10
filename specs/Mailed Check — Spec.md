@@ -1,6 +1,6 @@
 # Mailed Check — Spec
 
-Nov 22, 2026 · Draft v0.9 · Companion to the *Teacher Reimbursement Portal — Product Spec* (v0.4), the *Phase 2 — AP Workflow Spec* and the *Event Chair Signature — Spec*, which stay the source of truth for what they decide.
+Dec 9, 2026 · Draft v0.10 · Companion to the *Teacher Reimbursement Portal — Product Spec* (v0.4), the *Phase 2 — AP Workflow Spec* and the *Event Chair Signature — Spec*, which stay the source of truth for what they decide.
 
 ## Overview
 
@@ -115,7 +115,7 @@ The app reads the account's row when the form opens and again when the requester
 **Before signing.** The preview step says what happens after signing:
 
 - Mailed: "After you sign, two of the PTA's check signers approve the payment. Then the PTA's bank mails your check to 123 Main St Apt 4, San Francisco, CA 94127."
-- Mailed, for an event: "After you sign, this goes to the Fun Run chair to sign, then to two of the PTA's check signers. Then the PTA's bank mails your check to 123 Main St Apt 4, San Francisco, CA 94127."
+- Mailed, for an event: "After you sign, this goes to the Fun Run Budget Steward to sign, then to two of the PTA's check signers. Then the PTA's bank mails your check to 123 Main St Apt 4, San Francisco, CA 94127."
 - Mailbox or pickup: the same text as today.
 
 The requester doesn't see or sign the FO10. It has no line for them, and everything on it comes from what they've already entered.
@@ -438,6 +438,10 @@ Each has a default. The build follows it unless it is changed here.
 | 6 | Budget Account | The stipend first, then the event, otherwise blank. The first signer must fill it in before signing |
 | 7 | Offering mailing to everyone | `MAILED_CHECKS=everyone`, so blank cells follow along and new accounts get mailing without a row edit. The alternative is the column alone, where offering it to everyone means a `yes` in every row and on every new approval |
 | 8 | The guides during the pilot | They leave mailing out, so most readers don't look for a choice they can't see. The alternative is a line saying some accounts can have checks mailed |
+
+## Changes since v0.9
+
+- Quoted text calls the event chair the Budget Steward, the PTA's name for the role, as the *Event Chair Signature — Spec* now decides for everything people read.
 
 ## Changes since v0.8
 
