@@ -65,7 +65,7 @@ const personas = {
 const apMember = "ap.volunteer@example.org";
 
 /** Chairs the Fall Festival in examples/local-data/events.json. */
-const chair = { email: "festival.chair@example.org", name: "Maya Angelou", note: "Decorations for the main stage" };
+const chair = { email: "festival.steward@example.org", name: "Maya Angelou", note: "Decorations for the main stage" };
 
 const receipts = {
   party: { store: "PARTY TOWN", addr: "2675 Geary Blvd, San Francisco", date: "10/18/2026  2:41 PM", rows: [["CREPE STREAMERS x6", "17.94"], ["LATEX BALLOONS 50PK", "12.99"], ["BALLOON RIBBON", "3.49"], ["TABLE COVERS x2", "4.40"]], sub: "38.82", tax: "3.36", total: "42.18" },

@@ -5,6 +5,9 @@ import { formatMoney, moneyPlain, parseMoney } from "@/lib/money";
 import { safeNextPath } from "@/lib/next-path";
 import { gradeLabel, otherPosition, parseTeacherPosition, teacherPosition } from "@/lib/pta-position";
 import { fundingSplit, requestInputSchema, splitPhone, submitSchema, totals } from "@/lib/request-schema";
+import { statusLabel } from "@/lib/status-label";
+import { parseFilters, STATUSES } from "@/server/ap/dashboard";
+import { answeredInWords } from "@/server/requests/stored";
 
 describe("money", () => {
   it("parses dollars and cents into integer cents", () => {
@@ -153,5 +156,28 @@ describe("draftHasWork", () => {
   it("counts finished receipts only", () => {
     expect(draftHasWork(withItem({ receipts: [{ status: "done", fileId: "f1" }] }))).toBe(true);
     expect(draftHasWork(withItem({ receipts: [{ status: "uploading" }] }))).toBe(false);
+  });
+});
+
+describe("status labels", () => {
+  it("shows Awaiting chair as Awaiting Budget Steward, and every other status as it is", () => {
+    expect(statusLabel("Awaiting chair")).toBe("Awaiting Budget Steward");
+    for (const status of STATUSES.filter((s) => s !== "Awaiting chair")) expect(statusLabel(status)).toBe(status);
+  });
+
+  it("filters the dashboard by the stored status, not the label", () => {
+    expect(parseFilters({ status: "Awaiting chair" }).status).toBe("Awaiting chair");
+    expect(parseFilters({ status: "Awaiting Budget Steward" }).status).toBe("");
+  });
+});
+
+describe("a return as people read it", () => {
+  it("calls an event chair who sent a request back its Budget Steward, in returns saved before the change", () => {
+    const answers = { note: "Add the receipt", at: "", from: "chair" as const };
+    expect(answeredInWords({ ...answers, by: "the Fun Run chair (lillie@example.org)" }).by).toBe("the Fun Run Budget Steward (lillie@example.org)");
+    expect(answeredInWords({ ...answers, by: "the Fun Run chair" }).by).toBe("the Fun Run Budget Steward");
+    expect(answeredInWords({ ...answers, by: "the Fun Run Budget Steward (lillie@example.org)" }).by).toBe("the Fun Run Budget Steward (lillie@example.org)");
+    // Only a chair's return: a check signer's name is left alone.
+    expect(answeredInWords({ ...answers, from: "signer", by: "Pat Chair, one of the PTA's check signers" }).by).toBe("Pat Chair, one of the PTA's check signers");
   });
 });

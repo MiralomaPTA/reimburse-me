@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { config } from "@/server/config";
+import { statusLabel } from "@/lib/status-label";
 import { MailtoLink } from "@/components/MailtoLink";
 import { Guide, Questions, Section, Shot } from "@/components/help/Guide";
 import dashboard from "@/images/help/ap/dashboard.png";
@@ -47,9 +48,9 @@ export default function ApGuidePage() {
     >
       <Section title="The list">
         <p>
-          It shows what&apos;s with you: every request that isn&apos;t paid yet and isn&apos;t still waiting for its event chair or the check signers. The one
+          It shows what&apos;s with you: every request that isn&apos;t paid yet and isn&apos;t still waiting for its event&apos;s Budget Steward or the check signers. The one
           that&apos;s waited longest is at the top. Its age counts from when it reached you, when it was sent back, or when its check was written. Requests
-          sent back, by you or by a chair or check signer, stay on the list while they wait for the requester.
+          sent back, by you or by a Budget Steward or check signer, stay on the list while they wait for the requester.
         </p>
         <Shot src={dashboard} alt="The AP dashboard: filters at the top, then a list of requests, oldest first, each with its amount, status and age" />
         <p>
@@ -71,7 +72,7 @@ export default function ApGuidePage() {
 
       <Section title="One request">
         <p>
-          Tap a request to see everything about it: who it&apos;s for, what it was for, how much, the event chair&apos;s and check signers&apos; signatures and
+          Tap a request to see everything about it: who it&apos;s for, what it was for, how much, the Budget Steward&apos;s and check signers&apos; signatures and
           notes, and its PDFs. Near the bottom, under <strong>Files</strong>, the first (blue) button is the one to pay from: the authorized packet for a mailed
           check, the co-signed one for an event, and otherwise the one the requester signed.
         </p>
@@ -141,7 +142,7 @@ export default function ApGuidePage() {
         <p>
           If something needs to change, open <strong>Return with a note</strong> and say what. The requester gets your note by email with a link to fix the
           request and sign it again (or, for a request from before the portal kept a copy to refill, to start a new one; the form tells you which), and {ap}{" "}
-          is copied. The fixed version comes back to you as a new version, with your note, after going through its event chair
+          is copied. The fixed version comes back to you as a new version, with your note, after going through its Budget Steward
           {mailing ? " and the check signers" : ""} again if it had them.
         </p>
         <Shot src={sendBack} alt="Return with a note, open, with a note saying what needs to change" wide />
@@ -162,15 +163,15 @@ export default function ApGuidePage() {
               q: "A request isn't on the list.",
               a: (
                 <>
-                  It may still be with its event chair{mailing ? " or the check signers" : ""}: choose{" "}
-                  {mailing ? "Awaiting chair or Awaiting signers" : "Awaiting chair"} under Status, or Everything, then tap <strong>Show</strong>. Paid ones
+                  It may still be with its Budget Steward{mailing ? " or the check signers" : ""}: choose{" "}
+                  {statusLabel("Awaiting chair")}{mailing ? " or Awaiting signers" : ""} under Status, or Everything, then tap <strong>Show</strong>. Paid ones
                   show when you tick <strong>Show paid requests too</strong> on With AP.
                 </>
               ),
             },
             {
               q: "It says someone else is working on this request.",
-              a: "Another step on it is going through at that moment, perhaps from another AP member or the event chair. Wait a minute, reload, and try again.",
+              a: "Another step on it is going through at that moment, perhaps from another AP member or the event's Budget Steward. Wait a minute, reload, and try again.",
             },
             {
               q: "It says the email to the requester didn't go through.",
@@ -186,7 +187,7 @@ export default function ApGuidePage() {
             },
             {
               q: "Can I change things in the Sheet directly?",
-              a: "To correct something, yes: the portal reads it fresh every time. Say why in the row's notes. Use the dashboard for each step, though: a status typed into the Sheet emails nobody and leaves no history. Never change a request ID, the file ID or SHA-256 cells, or the column headers, and don't change a mailed check's address or amount: the PTA pays from what was signed.",
+              a: "To correct something, yes: the portal reads it fresh every time. Say why in the row's notes. Use the dashboard for each step, though: a status typed into the Sheet emails nobody and leaves no history. Never change a request ID, the file ID or SHA-256 cells, or the column headers, and don't change a mailed check's address or amount: the PTA pays from what was signed. In the Sheet, a request waiting for its Budget Steward says \"Awaiting chair\" in the Status column, and that is the value the portal reads.",
             },
             {
               q: "Who can use the dashboard?",

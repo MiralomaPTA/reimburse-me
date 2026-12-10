@@ -133,7 +133,7 @@ function Panel({ children }: { children: ReactNode }) {
 }
 
 const NOTHING_TO_DO: Partial<Record<RequestRow["status"], string>> = {
-  "Awaiting chair": "Nothing yet: it's still with the event chair.",
+  "Awaiting chair": "Nothing yet: it's still with the event's Budget Steward.",
   "Awaiting signers": "Nothing yet: it's still with the check signers.",
   Returned: "Nothing yet: it's waiting for the requester to fix it and sign again.",
   Paid: "Nothing: it's paid. Paid is final in the portal. To fix a mistake, edit the Sheet and say why in its notes.",

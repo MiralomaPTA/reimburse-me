@@ -182,8 +182,8 @@ export default async function ApRequestPage(props: PageProps<"/ap/[id]">) {
         <Row label="Reimbursement claimed" value={money(row.reimbursement_claimed)} />
         {row.funding ? <Row label="Paid from" value={row.funding} /> : null}
         {row.event ? <Row label="Event" value={row.event} /> : null}
-        {chairLine(row) ? <Row label="Chair signature" value={chairLine(row)!} /> : null}
-        {row.chair_note.trim() ? <Row label="Chair's note to AP" value={row.chair_note} /> : null}
+        {chairLine(row) ? <Row label="Budget Steward" value={chairLine(row)!} /> : null}
+        {row.chair_note.trim() ? <Row label="Budget Steward's note to AP" value={row.chair_note} /> : null}
         {signerLine(row, 1) ? <Row label="Check signer 1" value={signerLine(row, 1)!} /> : null}
         {signerLine(row, 2) ? <Row label="Check signer 2" value={signerLine(row, 2)!} /> : null}
         {row.budget_account ? <Row label="Budget Account (FO10)" value={row.budget_account} /> : null}
@@ -299,15 +299,15 @@ function describe(record: ActionRecord): string {
 function chairLine(row: RequestRow): string | null {
   switch (row.chair_step) {
     case "Signed":
-      return [row.chair_name || "The chair", row.chair_signed_by ? ` (${row.chair_signed_by})` : "", row.chair_signed_at ? `, ${dateTime(row.chair_signed_at)}` : ""].join("");
+      return [row.chair_name || "The Budget Steward", row.chair_signed_by ? ` (${row.chair_signed_by})` : "", row.chair_signed_at ? `, ${dateTime(row.chair_signed_at)}` : ""].join("");
     case "Waiting":
       return `Waiting${row.chair_sent_to ? `; sent to ${row.chair_sent_to}` : ""}${row.chair_sent_at ? ` on ${dateTime(row.chair_sent_at)}` : ""}`;
     case "Skipped: requester is a chair":
-      return "Not asked: the requester chairs this event";
+      return "Not asked: the requester is a Budget Steward for this event";
     case "Skipped: no chair listed":
-      return "Not asked: no chair was listed for this event";
+      return "Not asked: no Budget Steward was listed for this event";
     case "Sent back":
-      return "Sent back by the chair";
+      return "Sent back by the Budget Steward";
     default:
       return null;
   }

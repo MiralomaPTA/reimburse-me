@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EventRow, RequestRow } from "@/server/adapters/types";
-import { chairRouting, EVENT_NAME_MAX, eventBudget, findEvent, guessEvents, mentions, parseEvents, type PtaEvent } from "@/lib/events";
+import { afterSigning, chairRouting, EVENT_NAME_MAX, eventBudget, findEvent, guessEvents, mentions, parseEvents, type PtaEvent } from "@/lib/events";
 
 const row = (name: string, extra: Partial<EventRow> = {}): EventRow => ({ name, chair_email: "", aliases: "", budget: "", active: "", note: "", ...extra });
 
@@ -100,5 +100,28 @@ describe("eventBudget", () => {
   it("goes negative when over, and is null without a budget", () => {
     expect(eventBudget({ name: "Fun Run", budgetCents: 20000 }, rows, { requestId: "FY27-005", claimedCents: 8000 })?.leftAfterCents).toBe(-3000);
     expect(eventBudget({ name: "Fun Run", budgetCents: null }, rows, { requestId: "FY27-005", claimedCents: 8000 })).toBeNull();
+  });
+});
+
+describe("afterSigning", () => {
+  const events = [
+    { name: "Fun Run", aliases: [], chairs: ["lillie@example.org", "joshua@example.org"] },
+    { name: "Book Fair", aliases: [], chairs: ["pat@example.org"] },
+    { name: "Fall Festival", aliases: [], chairs: ["maya@example.org"] },
+    { name: "Spring Gala", aliases: [], chairs: [] },
+  ];
+
+  it("names the Budget Stewards it goes to, then the PTA or the check signers", () => {
+    expect(afterSigning("Fall Festival", events, "pat@example.org")).toBe("After you sign, this goes to the Fall Festival Budget Steward (maya@example.org) to sign, then to the PTA.");
+    expect(afterSigning("Fun Run", events, "pat@example.org", true)).toBe(
+      "After you sign, this goes to the Fun Run Budget Stewards (lillie@example.org, joshua@example.org) to sign, then to two of the PTA's check signers.",
+    );
+  });
+
+  it("says when the step is skipped, as one of the event's Budget Stewards or with none listed", () => {
+    expect(afterSigning("Book Fair", events, "pat@example.org")).toBe("You're a Book Fair Budget Steward, so this goes straight to the PTA.");
+    expect(afterSigning("Fun Run", events, "lillie@example.org")).toBe("You're a Fun Run Budget Steward, so this goes straight to the PTA.");
+    expect(afterSigning("Spring Gala", events, "pat@example.org")).toBe("No Budget Steward is listed for Spring Gala, so this goes straight to the PTA.");
+    expect(afterSigning("", events, "pat@example.org")).toBeNull();
   });
 });

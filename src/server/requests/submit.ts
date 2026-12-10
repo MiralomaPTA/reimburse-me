@@ -347,7 +347,7 @@ export async function sendSigned(
     if (sent.error) {
       emailError = sent.error;
       console.error(`${tag} email to the ${request.event} chair failed for ${requestId}: ${sent.error}`);
-      problems.push(`Email to the chair (${sent.failed.join(", ")}) failed ${when}: ${sent.error}`);
+      problems.push(`Email to the Budget Steward (${sent.failed.join(", ")}) failed ${when}: ${sent.error}`);
       // Only who it reached, so the request page offers to send it to the rest at once.
       patch.chair_sent_to = sent.sent.join(", ");
       if (sent.sent.length === 0) patch.chair_sent_at = "";

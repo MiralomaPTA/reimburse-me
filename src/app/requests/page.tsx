@@ -44,7 +44,7 @@ export default async function RequestsPage() {
                     {row.status === "Awaiting signers" && row.signers_step === "1 of 2 signed" ? " · 1 of 2 check signers signed" : ""}
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-3">
+                <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
                   <span className="font-medium">{formatMoney(parseMoney(row.reimbursement_claimed) ?? 0)}</span>
                   <StatusBadge status={row.status} />
                 </div>

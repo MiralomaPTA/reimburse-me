@@ -13,7 +13,7 @@ import { PdfPreview } from "@/components/PdfPreview";
 import { VersionNote } from "@/components/VersionNote";
 
 export const metadata: Metadata = {
-  title: "Sign as event chair · Miraloma PTA Reimbursements",
+  title: "Sign as Budget Steward · Miraloma PTA Reimbursements",
   // The link's token is in the URL; keep it out of Referer headers and search indexes.
   referrer: "no-referrer",
   robots: { index: false, follow: false },
@@ -68,7 +68,7 @@ export default async function ChairPage(props: PageProps<"/chair/[id]">) {
           {row.request_id}
           {stored.version > 1 ? `, version ${stored.version}` : ""} · for {row.event}
         </p>
-        <h1 className="text-2xl font-semibold">Please sign as {row.event} chair</h1>
+        <h1 className="text-2xl font-semibold">Please sign as the {row.event} Budget Steward</h1>
         <p className="mt-1 text-neutral-700">
           {request.payeeName} asked the PTA to reimburse {formatMoney(t.reimbursementCents)} of {row.event} expenses. Check the request below, then sign
           on the form&apos;s VP/Chairman line.{" "}

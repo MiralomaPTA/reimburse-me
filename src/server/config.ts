@@ -120,7 +120,7 @@ export const config = {
   approvalLinkDays: 7,
   /** How long the link in an event chair's signature request works. */
   chairLinkDays: 14,
-  /** The requester's "Resend to the chair" works once in this many hours. */
+  /** The requester's "Resend to the Budget Steward" works once in this many hours. */
   chairResendHours: 24,
   /** The check signers' own addresses (CHECK_SIGNERS). Mailing is offered only when this and billPayAccounts are both set. */
   checkSigners: parseCheckSigners(env.CHECK_SIGNERS, [apEmail, approverEmail, fromEmail]),

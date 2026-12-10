@@ -66,7 +66,7 @@ export default function VolunteerGuidePage() {
         <Shot src={aboutYou} alt="The About you section, filled in with a name and phone number, the PTA position left blank, and the check choice" wide />
         <p>Next, say what the spending was for in a few words. This is the headline the PTA sees for the whole request, so keep one request to one purpose.</p>
         <EventQuestion />
-        <Shot src={whatFor} alt="The What was it for section, with the Fall Festival picked from the description and a note that its chair signs next" wide />
+        <Shot src={whatFor} alt="The What was it for section, with the Fall Festival picked from the description and a note that its Budget Steward signs next" wide />
         <p>The portal remembers these details from your last request, so next time this part is already filled in.</p>
       </Section>
 
@@ -89,7 +89,7 @@ export default function VolunteerGuidePage() {
         <p>Your work is saved on your phone as you go, so it&apos;s fine to stop and come back later.</p>
       </Section>
 
-      <CheckAndSignSection shots={{ checkAndSign, done: toAp ? doneAp : doneRequester }} doneAlt="The Sent to the Fall Festival chair page" />
+      <CheckAndSignSection shots={{ checkAndSign, done: toAp ? doneAp : doneRequester }} doneAlt="The Sent to the Fall Festival Budget Steward page" />
 
       <WhatHappensNext check={mailingInGuides() ? "picked up, left in the staff mailbox or mailed, as you chose" : "picked up from the PTA or left in the staff mailbox you chose"}>
         <p>
@@ -97,7 +97,7 @@ export default function VolunteerGuidePage() {
         </p>
         <Shot src={myRequests} alt="The My requests page, listing one request with its amount and status" />
         <p>Tap a request to see its details and open the signed PDF again at any time.</p>
-        <Shot src={toAp ? requestAp : requestRequester} alt="A request's details page, waiting for the Fall Festival chair to sign, with an Open signed PDF button" />
+        <Shot src={toAp ? requestAp : requestRequester} alt="A request's details page, waiting for the Fall Festival Budget Steward to sign, with an Open signed PDF button" />
       </WhatHappensNext>
 
       <Section title="Common questions">

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { LEGACY_DRAFT_KEY, readDraft, removeDraft, writeDraft } from "@/lib/draft";
-import { chairRouting, findEvent, guessEvents, type FormEvent } from "@/lib/events";
+import { afterSigning, chairRouting, findEvent, guessEvents, type FormEvent } from "@/lib/events";
 import { addressProblems, formatAddress } from "@/lib/mailing";
 import { formatMoney, moneyPlain, parseMoney } from "@/lib/money";
 import { DEFAULT_POSITION, GRADE_LABELS, otherPosition, parseTeacherPosition, teacherPosition } from "@/lib/pta-position";
@@ -103,7 +103,7 @@ export interface FixInfo {
   requestId: string;
   /** The version the form is filled in from; signing makes the next one. */
   version: number;
-  /** Who sent it back, in words ("the Fun Run chair (lillie@example.org)"), and their note. */
+  /** Who sent it back, in words ("the Fun Run Budget Steward (lillie@example.org)"), and their note. */
   by: string;
   note: string;
   /** The request as that version was signed. */
@@ -186,25 +186,13 @@ function chosenEvent(form: FormState, events: FormEvent[]): { event: string; gue
   return { event: guessed.length === 1 ? guessed[0] : "", guessed };
 }
 
-/** What happens after signing, under the event question; null when the request isn't for an event. A mailed check goes to the check signers before the PTA. */
-function afterSigning(eventName: string, events: FormEvent[], email: string, mailed = false): string | null {
-  const event = findEvent(events, eventName);
-  if (!event) return null;
-  const routing = chairRouting(event, email);
-  const pta = mailed ? "two of the PTA's check signers" : "the PTA";
-  if (routing.step === "Skipped: requester is a chair") return `You're a ${event.name} chair, so this goes straight to ${pta}.`;
-  if (routing.step !== "Waiting") return `No chair is listed for ${event.name}, so this goes straight to ${pta}.`;
-  const who = routing.chairs.length === 1 ? `the ${event.name} chair (${routing.chairs[0]})` : `the ${event.name} chairs (${routing.chairs.join(", ")})`;
-  return `After you sign, this goes to ${who} to sign, then to ${pta}.`;
-}
-
 /** The preview step's line about what happens after signing; null when it's the same as always. */
 function afterSigningPreview(input: RequestInput, events: FormEvent[], email: string): string | null {
   if (input.checkDelivery !== "mail") return afterSigning(input.event, events, email);
   const event = findEvent(events, input.event);
   const routing = event ? chairRouting(event, email) : null;
   const mailTo = `Then the PTA's bank mails your check to ${formatAddress(input)}.`;
-  if (event && routing?.step === "Waiting") return `After you sign, this goes to the ${event.name} chair to sign, then to two of the PTA's check signers. ${mailTo}`;
+  if (event && routing?.step === "Waiting") return `After you sign, this goes to the ${event.name} Budget Steward to sign, then to two of the PTA's check signers. ${mailTo}`;
   return `After you sign, two of the PTA's check signers approve the payment. ${mailTo}`;
 }
 
@@ -594,12 +582,12 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
     return (
       <div className="mx-auto max-w-lg space-y-4">
         <h1 className="text-2xl font-semibold">
-          {chair ? `Sent to the ${chair.event} chair` : signers ? "Sent to the PTA's check signers" : toAp ? "Sent to the PTA" : "Signed and ready to send"}
+          {chair ? `Sent to the ${chair.event} Budget Steward` : signers ? "Sent to the PTA's check signers" : toAp ? "Sent to the PTA" : "Signed and ready to send"}
         </h1>
         {chair ? (
           <p className="text-neutral-700">
             Your request <strong>{doneLabel}</strong> is signed and{" "}
-            {chair.sentTo.length > 0 ? `on its way to the ${chair.event} chair (${chair.sentTo.join(", ")})` : `waits for the ${chair.event} chair`} to sign on
+            {chair.sentTo.length > 0 ? `on its way to the ${chair.event} Budget Steward (${chair.sentTo.join(", ")})` : `waits for the ${chair.event} Budget Steward`} to sign on
             the form&apos;s VP/Chairman line.{" "}
             {mailTo
               ? `Once they sign, two of the PTA's check signers approve the payment. Then the PTA's bank mails your check to ${mailTo}.`
@@ -639,10 +627,10 @@ function RequestForm({ email, apEmail, sendPacketsTo, mailing, profile, requeste
             {chair.notReached.length > 0 ? (
               <>
                 The request was recorded, but the email to {chair.notReached.join(", ")} didn&apos;t go through. Open the request below and use &quot;Resend
-                to the chair&quot; there.
+                to the Budget Steward&quot; there.
               </>
             ) : (
-              <>The request was recorded and sent to the chair, but the copy to you didn&apos;t go through. The signed PDF is on the request below.</>
+              <>The request was recorded and sent to the Budget Steward, but the copy to you didn&apos;t go through. The signed PDF is on the request below.</>
             )}
           </p>
         )}
